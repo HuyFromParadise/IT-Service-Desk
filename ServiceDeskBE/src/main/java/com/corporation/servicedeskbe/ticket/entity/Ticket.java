@@ -74,7 +74,7 @@ public class Ticket {
 
     @Column(name = "closed_at")
     private Instant closedAt;
-    
+
     @Column(name = "sla_due_at")
     private Instant slaDueAt;
 
