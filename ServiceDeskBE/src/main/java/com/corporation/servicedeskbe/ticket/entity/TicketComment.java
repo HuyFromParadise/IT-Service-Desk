@@ -36,6 +36,13 @@ public class TicketComment {
     @Builder.Default
     private boolean internal = false; // Hidden from ROLE_EMPLOYEE when true
 
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean deleted = false;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
