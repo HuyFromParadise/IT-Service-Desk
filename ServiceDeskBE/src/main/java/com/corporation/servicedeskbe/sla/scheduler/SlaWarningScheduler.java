@@ -1,4 +1,4 @@
-package com.corporation.servicedeskbe.scheduler;
+package com.corporation.servicedeskbe.sla.scheduler;
 
 import com.corporation.servicedeskbe.common.enums.NotificationType;
 import com.corporation.servicedeskbe.common.enums.TicketStatus;
