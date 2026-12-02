@@ -10,6 +10,8 @@ import com.corporation.servicedeskbe.ticket.repository.TicketRepository;
 import com.corporation.servicedeskbe.user.entity.User;
 import com.corporation.servicedeskbe.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,7 @@ public class DashboardService {
     private final TicketSlaRepository ticketSlaRepository;
     private final TicketHistoryRepository ticketHistoryRepository;
 
+    @Cacheable(value = "adminDashboard", key = "'summary'")
     @Transactional(readOnly = true)
     public AdminDashboardResponse getAdminDashboard() {
         Instant now = Instant.now();
@@ -67,6 +70,7 @@ public class DashboardService {
         );
     }
 
+    @CacheEvict(value = "managerDashboard", key = "#requestedDepartmentId")
     @Transactional(readOnly = true)
     public ManagerDashboardResponse getManagerDashboard(User currentUser, Long requestedDepartmentId) {
         User manager = userRepository.findById(currentUser.getId())
