@@ -84,7 +84,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse refresh(RefreshTokenRequest request) {
-        String tokenHash = jwtService.hashToken(request.refreshToken());
+        String tokenHash = jwtService.hashRefreshToken(request.refreshToken());
         RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
 
@@ -103,7 +103,7 @@ public class AuthService {
 
     @Transactional
     public void logout(RefreshTokenRequest request) {
-        String tokenHash = jwtService.hashToken(request.refreshToken());
+        String tokenHash = jwtService.hashRefreshToken(request.refreshToken());
         refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(token -> {
             token.setRevoked(true);
             refreshTokenRepository.save(token);
@@ -123,7 +123,7 @@ public class AuthService {
 
         RefreshToken refreshTokenEntity = RefreshToken.builder()
                 .user(user)
-                .tokenHash(jwtService.hashToken(rawRefreshToken))
+                .tokenHash(jwtService.hashRefreshToken(rawRefreshToken))
                 .expiresAt(Instant.now().plusMillis(refreshExpirationMs))
                 .revoked(false)
                 .build();
