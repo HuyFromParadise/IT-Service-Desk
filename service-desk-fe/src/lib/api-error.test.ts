@@ -57,4 +57,14 @@ describe("toApiError", () => {
       fieldErrors: {},
     });
   });
+
+  it("returns an already-normalized error unchanged", () => {
+    const normalized = {
+      status: 401,
+      message: "Invalid email or password",
+      fieldErrors: {},
+    };
+
+    expect(toApiError(normalized)).toBe(normalized);
+  });
 });
