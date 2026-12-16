@@ -2,6 +2,7 @@ package com.corporation.servicedeskbe.ticket.service;
 
 import com.corporation.servicedeskbe.common.enums.HistoryActionType;
 import com.corporation.servicedeskbe.common.enums.TicketStatus;
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
 import com.corporation.servicedeskbe.ticket.dto.AttachmentResponse;
 import com.corporation.servicedeskbe.ticket.dto.DownloadedFile;
 import com.corporation.servicedeskbe.ticket.entity.Ticket;
@@ -77,8 +78,8 @@ public class TicketAttachmentService {
     public AttachmentResponse uploadAttachment(Long ticketId, MultipartFile file, User currentUser) {
         Ticket ticket = ticketAccessService.getAuthorizedTicket(ticketId, currentUser);
 
-        if (ticket.getStatus() == TicketStatus.CLOSED) {
-            throw new IllegalStateException("Cannot upload attachments to a closed ticket");
+        if (ticket.getStatus() == TicketStatus.CLOSED || ticket.getStatus() == TicketStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot upload attachments to a closed or cancelled ticket");
         }
 
         validateFile(file);
@@ -143,7 +144,7 @@ public class TicketAttachmentService {
     @Transactional(readOnly = true)
     public DownloadedFile downloadAttachment(Long attachmentId, User currentUser) {
         TicketAttachment attachment = attachmentRepository.findById(attachmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Attachment not found with id: " + attachmentId));
+                .orElseThrow(() -> new ResourceNotFoundException("Attachment not found with id: " + attachmentId));
 
         // Secure download authorization: only participants on the parent ticket can download
         ticketAccessService.getAuthorizedTicket(attachment.getTicket().getId(), currentUser);
@@ -166,12 +167,12 @@ public class TicketAttachmentService {
     @Transactional
     public void deleteAttachment(Long attachmentId, User currentUser) {
         TicketAttachment attachment = attachmentRepository.findById(attachmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Attachment not found with id: " + attachmentId));
+                .orElseThrow(() -> new ResourceNotFoundException("Attachment not found with id: " + attachmentId));
 
         Ticket ticket = ticketAccessService.getAuthorizedTicket(attachment.getTicket().getId(), currentUser);
 
-        if (ticket.getStatus() == TicketStatus.CLOSED) {
-            throw new IllegalStateException("Cannot delete attachments from a closed ticket");
+        if (ticket.getStatus() == TicketStatus.CLOSED || ticket.getStatus() == TicketStatus.CANCELLED) {
+            throw new IllegalStateException("Cannot delete attachments from a closed or cancelled ticket");
         }
 
         boolean isUploader = attachment.getUploadedBy().getId().equals(currentUser.getId());

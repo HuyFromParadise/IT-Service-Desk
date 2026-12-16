@@ -148,13 +148,17 @@ public class SlaMonitorScheduler {
                     .forEach(manager -> recipientIds.add(manager.getId()));
         }
 
+        NotificationType notificationType = escalateToManagers
+                ? NotificationType.SLA_BREACHED
+                : NotificationType.SLA_WARNING;
+
         for (Long userId : recipientIds) {
             notificationService.notifyUser(
                     userId,
                     ticket.getId(),
                     title,
                     message,
-                    NotificationType.SLA_WARNING
+                    notificationType
             );
         }
     }

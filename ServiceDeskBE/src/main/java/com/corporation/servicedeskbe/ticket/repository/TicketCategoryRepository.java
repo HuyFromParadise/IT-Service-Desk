@@ -8,5 +8,6 @@ import java.util.List;
 public interface TicketCategoryRepository extends JpaRepository<TicketCategory, Long> {
     List<TicketCategory> findByActiveTrue();
     boolean existsByNameIgnoreCase(String name);
-
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+    boolean existsByDefaultDepartmentId(Long departmentId);
 }

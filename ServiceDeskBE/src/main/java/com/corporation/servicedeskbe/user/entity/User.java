@@ -57,9 +57,12 @@ public class User implements UserDetails {
     @Builder.Default
     private Set<Role> roles = new HashSet<>();
 
-    public boolean hasRole(String role){
+    public boolean hasRole(String role) {
+        if (role == null || role.isBlank()) {
+            return false;
+        }
         String target = role.startsWith("ROLE_") ? role : "ROLE_" + role;
-        return roles.stream().anyMatch(r -> r.getName().equals(target));
+        return roles.stream().anyMatch(r -> r.getName() != null && r.getName().name().equals(target));
     }
 
     @Override

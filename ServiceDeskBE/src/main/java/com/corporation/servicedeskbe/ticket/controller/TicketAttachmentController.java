@@ -37,7 +37,7 @@ public class TicketAttachmentController {
         return ResponseEntity.ok(attachmentService.getTicketAttachments(id, currentUser));
     }
 
-    @GetMapping("/attachments/{id}/download")
+    @GetMapping({"/attachments/{id}/download", "/attachments/{id}"})
     public ResponseEntity<Resource> downloadAttachment(
             @PathVariable Long id,
             @AuthenticationPrincipal User currentUser) {

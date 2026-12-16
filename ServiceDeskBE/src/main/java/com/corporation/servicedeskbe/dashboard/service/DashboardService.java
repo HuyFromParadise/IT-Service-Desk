@@ -1,6 +1,7 @@
 package com.corporation.servicedeskbe.dashboard.service;
 
 import com.corporation.servicedeskbe.common.enums.TicketStatus;
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
 import com.corporation.servicedeskbe.dashboard.dto.*;
 import com.corporation.servicedeskbe.department.entity.Department;
 import com.corporation.servicedeskbe.department.repository.DepartmentRepository;
@@ -10,7 +11,8 @@ import com.corporation.servicedeskbe.ticket.repository.TicketRepository;
 import com.corporation.servicedeskbe.user.entity.User;
 import com.corporation.servicedeskbe.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +31,7 @@ public class DashboardService {
     private final TicketRepository ticketRepository;
     private final TicketSlaRepository ticketSlaRepository;
     private final TicketHistoryRepository ticketHistoryRepository;
+    private final CacheManager cacheManager;
 
     @Cacheable(value = "adminDashboard", key = "'summary'")
     @Transactional(readOnly = true)
@@ -40,26 +43,7 @@ public class DashboardService {
         long totalTickets = ticketRepository.count();
         List<PriorityCountDto> byPriority = ticketRepository.countTicketsByPriority();
 
-        TicketSlaRepository.SlaComplianceProjection sla = ticketSlaRepository.computeSlaCompliance(now);
-        long respEvaluated = sla.getResponseMet() + sla.getResponseBreached();
-        long resEvaluated = sla.getResolutionMet() + sla.getResolutionBreached();
-
-        double respRate = respEvaluated > 0
-                ? Math.round((sla.getResponseMet() * 10000.0) / respEvaluated) / 100.0
-                : 100.0;
-        double resRate = resEvaluated > 0
-                ? Math.round((sla.getResolutionMet() * 10000.0) / resEvaluated) / 100.0
-                : 100.0;
-
-        SlaComplianceDto slaCompliance = new SlaComplianceDto(
-                sla.getTotalTracked(),
-                sla.getResponseMet(),
-                sla.getResponseBreached(),
-                respRate,
-                sla.getResolutionMet(),
-                sla.getResolutionBreached(),
-                resRate
-        );
+        SlaComplianceDto slaCompliance = buildSlaComplianceDto(ticketSlaRepository.computeSlaCompliance(now));
 
         return new AdminDashboardResponse(
                 totalUsers,
@@ -70,42 +54,44 @@ public class DashboardService {
         );
     }
 
-    @CacheEvict(value = "managerDashboard", key = "#requestedDepartmentId")
     @Transactional(readOnly = true)
     public ManagerDashboardResponse getManagerDashboard(User currentUser, Long requestedDepartmentId) {
-        User manager = userRepository.findById(currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        Department targetDept = resolveAuthorizedDepartment(currentUser, requestedDepartmentId);
+        Long targetDeptId = targetDept.getId();
 
-        Long targetDeptId;
-        String targetDeptName;
-
-        // ADMIN can optionally query any departmentId; MANAGER is strictly scoped to their own department
-        if (currentUser.hasRole("ADMIN") && requestedDepartmentId != null) {
-            Department dept = departmentRepository.findById(requestedDepartmentId)
-                    .orElseThrow(() -> new IllegalArgumentException("Department not found: " + requestedDepartmentId));
-            targetDeptId = dept.getId();
-            targetDeptName = dept.getName();
-        } else {
-            if (manager.getDepartment() == null) {
-                throw new IllegalStateException("Manager is not assigned to any department");
+        // Try reading from Redis cache safely using resolved non-null departmentId
+        try {
+            Cache cache = cacheManager != null ? cacheManager.getCache("managerDashboard") : null;
+            if (cache != null) {
+                ManagerDashboardResponse cached = cache.get(targetDeptId, ManagerDashboardResponse.class);
+                if (cached != null) {
+                    return cached;
+                }
             }
-            if (requestedDepartmentId != null && !requestedDepartmentId.equals(manager.getDepartment().getId())) {
-                throw new AccessDeniedException("Managers can only view dashboard metrics for their own department");
-            }
-            targetDeptId = manager.getDepartment().getId();
-            targetDeptName = manager.getDepartment().getName();
+        } catch (RuntimeException ignored) {
+            // Fall back to DB when Redis is offline
         }
 
         Instant now = Instant.now();
-        return new ManagerDashboardResponse(
+        ManagerDashboardResponse response = new ManagerDashboardResponse(
                 targetDeptId,
-                targetDeptName,
+                targetDept.getName(),
                 ticketRepository.countByDepartmentId(targetDeptId),
                 ticketRepository.countOpenTicketsByDepartmentId(targetDeptId),
                 ticketRepository.countByDepartmentIdAndAssignedToIsNull(targetDeptId),
                 ticketRepository.countOverdueTicketsByDepartmentId(targetDeptId, now),
                 ticketRepository.findAgentWorkloadByDepartment(targetDeptId, now)
         );
+
+        try {
+            Cache cache = cacheManager != null ? cacheManager.getCache("managerDashboard") : null;
+            if (cache != null) {
+                cache.put(targetDeptId, response);
+            }
+        } catch (RuntimeException ignored) {
+        }
+
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -130,6 +116,85 @@ public class DashboardService {
                 ticketRepository.countOpenTicketsByCreator(employeeId),
                 ticketRepository.countResolvedOrClosedByCreator(employeeId),
                 ticketHistoryRepository.findRecentActivityForEmployee(employeeId, PageRequest.of(0, 10))
+        );
+    }
+
+    // --- Reports (Req 3.7 & 10) ---
+
+    @Transactional(readOnly = true)
+    public List<StatusCountDto> getTicketsByStatusReport(User currentUser, Long departmentId) {
+        Long scopedDeptId = resolveOptionalReportDepartmentScope(currentUser, departmentId);
+        return scopedDeptId == null
+                ? ticketRepository.countTicketsByStatus()
+                : ticketRepository.countTicketsByStatusForDepartment(scopedDeptId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AgentPerformanceDto> getAgentPerformanceReport(User currentUser, Long departmentId) {
+        Long scopedDeptId = resolveOptionalReportDepartmentScope(currentUser, departmentId);
+        return ticketRepository.findAgentPerformanceReport(scopedDeptId, Instant.now());
+    }
+
+    @Transactional(readOnly = true)
+    public SlaComplianceDto getSlaComplianceReport(User currentUser, Long departmentId) {
+        Long scopedDeptId = resolveOptionalReportDepartmentScope(currentUser, departmentId);
+        Instant now = Instant.now();
+        TicketSlaRepository.SlaComplianceProjection proj = scopedDeptId == null
+                ? ticketSlaRepository.computeSlaCompliance(now)
+                : ticketSlaRepository.computeSlaComplianceByDepartment(scopedDeptId, now);
+        return buildSlaComplianceDto(proj);
+    }
+
+    private Department resolveAuthorizedDepartment(User currentUser, Long requestedDepartmentId) {
+        User user = userRepository.findById(currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (currentUser.hasRole("ADMIN") && requestedDepartmentId != null) {
+            return departmentRepository.findById(requestedDepartmentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Department not found: " + requestedDepartmentId));
+        }
+
+        if (user.getDepartment() == null) {
+            throw new IllegalStateException("Manager is not assigned to any department");
+        }
+        if (requestedDepartmentId != null && !requestedDepartmentId.equals(user.getDepartment().getId())) {
+            throw new AccessDeniedException("Managers can only view dashboard metrics for their own department");
+        }
+        return user.getDepartment();
+    }
+
+    private Long resolveOptionalReportDepartmentScope(User currentUser, Long requestedDepartmentId) {
+        if (currentUser.hasRole("ADMIN")) {
+            if (requestedDepartmentId != null && !departmentRepository.existsById(requestedDepartmentId)) {
+                throw new ResourceNotFoundException("Department not found: " + requestedDepartmentId);
+            }
+            return requestedDepartmentId;
+        }
+        return resolveAuthorizedDepartment(currentUser, requestedDepartmentId).getId();
+    }
+
+    private SlaComplianceDto buildSlaComplianceDto(TicketSlaRepository.SlaComplianceProjection sla) {
+        if (sla == null) {
+            return new SlaComplianceDto(0, 0, 0, 100.0, 0, 0, 100.0);
+        }
+        long respEvaluated = sla.getResponseMet() + sla.getResponseBreached();
+        long resEvaluated = sla.getResolutionMet() + sla.getResolutionBreached();
+
+        double respRate = respEvaluated > 0
+                ? Math.round((sla.getResponseMet() * 10000.0) / respEvaluated) / 100.0
+                : 100.0;
+        double resRate = resEvaluated > 0
+                ? Math.round((sla.getResolutionMet() * 10000.0) / resEvaluated) / 100.0
+                : 100.0;
+
+        return new SlaComplianceDto(
+                sla.getTotalTracked(),
+                sla.getResponseMet(),
+                sla.getResponseBreached(),
+                respRate,
+                sla.getResolutionMet(),
+                sla.getResolutionBreached(),
+                resRate
         );
     }
 }

@@ -1,6 +1,9 @@
 package com.corporation.servicedeskbe.sla.service;
 
 import com.corporation.servicedeskbe.common.enums.TicketPriority;
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
+import com.corporation.servicedeskbe.sla.dto.SlaPolicyRequest;
+import com.corporation.servicedeskbe.sla.dto.SlaPolicyResponse;
 import com.corporation.servicedeskbe.sla.entity.SlaPolicy;
 import com.corporation.servicedeskbe.sla.entity.TicketSla;
 import com.corporation.servicedeskbe.sla.repository.SlaPolicyRepository;
@@ -8,10 +11,13 @@ import com.corporation.servicedeskbe.sla.repository.TicketSlaRepository;
 import com.corporation.servicedeskbe.sla.utils.SlaDeadlineCalculator;
 import com.corporation.servicedeskbe.ticket.entity.Ticket;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +26,56 @@ public class SlaService {
     private final SlaPolicyRepository slaPolicyRepository;
     private final TicketSlaRepository ticketSlaRepository;
     private final SlaDeadlineCalculator deadlineCalculator;
+
+    @Cacheable(value = "slaPolicies", key = "'all'")
+    @Transactional(readOnly = true)
+    public List<SlaPolicyResponse> getAllPolicies() {
+        return slaPolicyRepository.findAll().stream()
+                .map(this::toPolicyResponse)
+                .toList();
+    }
+
+    @CacheEvict(value = "slaPolicies", allEntries = true)
+    @Transactional
+    public SlaPolicyResponse createOrUpdatePolicy(SlaPolicyRequest request) {
+        validatePolicyDurations(request);
+
+        SlaPolicy policy = slaPolicyRepository.findByPriority(request.priority())
+                .orElseGet(SlaPolicy::new);
+
+        policy.setName(request.name().trim());
+        policy.setPriority(request.priority());
+        policy.setFirstResponseMinutes(request.firstResponseMinutes());
+        policy.setResolutionMinutes(request.resolutionMinutes());
+        policy.setActive(request.active() == null || request.active());
+
+        return toPolicyResponse(slaPolicyRepository.save(policy));
+    }
+
+    @CacheEvict(value = "slaPolicies", allEntries = true)
+    @Transactional
+    public SlaPolicyResponse updatePolicy(Long id, SlaPolicyRequest request) {
+        validatePolicyDurations(request);
+
+        SlaPolicy policy = slaPolicyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("SLA policy not found with id: " + id));
+
+        slaPolicyRepository.findByPriority(request.priority()).ifPresent(existing -> {
+            if (!existing.getId().equals(id)) {
+                throw new IllegalArgumentException("Another SLA policy already exists for priority: " + request.priority());
+            }
+        });
+
+        policy.setName(request.name().trim());
+        policy.setPriority(request.priority());
+        policy.setFirstResponseMinutes(request.firstResponseMinutes());
+        policy.setResolutionMinutes(request.resolutionMinutes());
+        if (request.active() != null) {
+            policy.setActive(request.active());
+        }
+
+        return toPolicyResponse(slaPolicyRepository.save(policy));
+    }
 
     /** Step 7.3.1: Initialize SLA when a ticket is created */
     @Transactional
@@ -73,6 +129,16 @@ public class SlaService {
         });
     }
 
+    /** Clear resolution timestamp if a resolved ticket is reopened */
+    @Transactional
+    public void clearResolutionOnReopen(Long ticketId) {
+        ticketSlaRepository.findByTicketId(ticketId).ifPresent(sla -> {
+            sla.setResolvedAt(null);
+            sla.setResolutionBreached(Instant.now().isAfter(sla.getResolutionDueAt()));
+            ticketSlaRepository.save(sla);
+        });
+    }
+
     /** Recalculate deadlines if priority changes while ticket is still active */
     @Transactional
     public void recalculateOnPriorityChange(Ticket ticket) {
@@ -82,7 +148,7 @@ public class SlaService {
                             "No active SLA policy found for priority: " + ticket.getPriority()));
 
             boolean respectBusinessHours = ticket.getPriority() != TicketPriority.CRITICAL;
-            Instant baseTime = ticket.getCreatedAt();
+            Instant baseTime = ticket.getCreatedAt() != null ? ticket.getCreatedAt() : Instant.now();
 
             sla.setPolicy(newPolicy);
             if (sla.getFirstRespondedAt() == null) {
@@ -101,5 +167,24 @@ public class SlaService {
             }
             ticketSlaRepository.save(sla);
         });
+    }
+
+    private void validatePolicyDurations(SlaPolicyRequest request) {
+        if (request.resolutionMinutes() < request.firstResponseMinutes()) {
+            throw new IllegalArgumentException("Resolution minutes must be greater than or equal to first response minutes");
+        }
+    }
+
+    private SlaPolicyResponse toPolicyResponse(SlaPolicy p) {
+        return new SlaPolicyResponse(
+                p.getId(),
+                p.getName(),
+                p.getPriority(),
+                p.getFirstResponseMinutes(),
+                p.getResolutionMinutes(),
+                p.isActive(),
+                p.getCreatedAt(),
+                p.getUpdatedAt()
+        );
     }
 }

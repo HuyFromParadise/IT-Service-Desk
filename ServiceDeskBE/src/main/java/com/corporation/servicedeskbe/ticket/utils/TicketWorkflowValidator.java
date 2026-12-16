@@ -13,21 +13,22 @@ import java.util.Set;
 public class TicketWorkflowValidator {
 
     private static final Map<TicketStatus, Set<TicketStatus>> ALLOWED_TRANSITIONS = Map.of(
-            TicketStatus.NEW,                  Set.of(TicketStatus.OPEN),
-            TicketStatus.OPEN,                 Set.of(TicketStatus.IN_PROGRESS),
-            TicketStatus.IN_PROGRESS,          Set.of(TicketStatus.WAITING_FOR_EMPLOYEE, TicketStatus.RESOLVED),
-            TicketStatus.WAITING_FOR_EMPLOYEE, Set.of(TicketStatus.IN_PROGRESS),
+            TicketStatus.NEW,                  Set.of(TicketStatus.OPEN, TicketStatus.CANCELLED),
+            TicketStatus.OPEN,                 Set.of(TicketStatus.IN_PROGRESS, TicketStatus.CANCELLED),
+            TicketStatus.IN_PROGRESS,          Set.of(TicketStatus.WAITING_FOR_EMPLOYEE, TicketStatus.RESOLVED, TicketStatus.CANCELLED),
+            TicketStatus.WAITING_FOR_EMPLOYEE, Set.of(TicketStatus.IN_PROGRESS, TicketStatus.CANCELLED),
             TicketStatus.RESOLVED,             Set.of(TicketStatus.CLOSED, TicketStatus.REOPENED),
-            TicketStatus.REOPENED,             Set.of(TicketStatus.OPEN, TicketStatus.IN_PROGRESS),
-            TicketStatus.CLOSED,               Set.of()
+            TicketStatus.REOPENED,             Set.of(TicketStatus.OPEN, TicketStatus.IN_PROGRESS, TicketStatus.CANCELLED),
+            TicketStatus.CLOSED,               Set.of(),
+            TicketStatus.CANCELLED,            Set.of()
     );
 
     public void validateTransition(Ticket ticket, TicketStatus targetStatus, String note, User actor) {
         TicketStatus current = ticket.getStatus();
 
-        // Rule 8: Closed ticket cannot be modified
-        if (current == TicketStatus.CLOSED) {
-            throw new IllegalStateException("Closed tickets cannot be modified through normal workflow operations");
+        // Terminal tickets cannot be modified
+        if (current == TicketStatus.CLOSED || current == TicketStatus.CANCELLED) {
+            throw new IllegalStateException("Terminal tickets (" + current + ") cannot be modified through workflow operations");
         }
 
         if (current == targetStatus) {
@@ -77,7 +78,6 @@ public class TicketWorkflowValidator {
                 if (!isAssignedAgent && !isManagerOrAdmin) {
                     throw new AccessDeniedException("Only the assigned agent or manager can resolve this ticket");
                 }
-                // Rule 7: Required resolution conditions
                 if (ticket.getAssignedTo() == null) {
                     throw new IllegalStateException("Ticket cannot be resolved without an assigned agent");
                 }
@@ -91,6 +91,15 @@ public class TicketWorkflowValidator {
                 }
                 if (targetStatus == TicketStatus.REOPENED && (note == null || note.isBlank())) {
                     throw new IllegalArgumentException("A reason is required when reopening a ticket");
+                }
+            }
+            case CANCELLED -> {
+                boolean creatorCanCancel = isCreator && (current == TicketStatus.NEW || current == TicketStatus.OPEN);
+                if (!isManagerOrAdmin && !creatorCanCancel) {
+                    throw new AccessDeniedException("Only a Manager/Admin or the requester (before work starts) can cancel this ticket");
+                }
+                if (note == null || note.isBlank()) {
+                    throw new IllegalArgumentException("A cancellation reason is required");
                 }
             }
             default -> throw new IllegalStateException("Unsupported target status: " + targetStatus);

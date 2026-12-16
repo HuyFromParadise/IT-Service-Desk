@@ -5,5 +5,6 @@ public enum NotificationType {
     TICKET_ASSIGNED,
     STATUS_CHANGED,
     COMMENT_ADDED,
-    SLA_WARNING
+    SLA_WARNING,
+    SLA_BREACHED
 }

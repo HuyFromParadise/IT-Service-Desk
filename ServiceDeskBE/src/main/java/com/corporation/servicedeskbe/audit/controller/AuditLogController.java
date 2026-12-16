@@ -1,6 +1,6 @@
 package com.corporation.servicedeskbe.audit.controller;
 
-import com.corporation.servicedeskbe.audit.entity.AuditLog;
+import com.corporation.servicedeskbe.audit.dto.AuditLogResponse;
 import com.corporation.servicedeskbe.audit.service.AuditLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/admin/audit-logs")
+@RequestMapping({"/api/admin/audit-logs", "/api/audit-logs"})
 @PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class AuditLogController {
@@ -23,7 +23,7 @@ public class AuditLogController {
     private final AuditLogService auditLogService;
 
     @GetMapping
-    public ResponseEntity<Page<AuditLog>> getAuditLogs(
+    public ResponseEntity<Page<AuditLogResponse>> getAuditLogs(
             @RequestParam(required = false) String entityType,
             @RequestParam(required = false) Long entityId,
             @RequestParam(required = false) Long userId,

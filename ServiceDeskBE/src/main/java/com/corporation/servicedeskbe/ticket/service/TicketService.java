@@ -1,9 +1,10 @@
 package com.corporation.servicedeskbe.ticket.service;
 
-import com.corporation.servicedeskbe.common.enums.HistoryActionType;
-import com.corporation.servicedeskbe.common.enums.TicketPriority;
-import com.corporation.servicedeskbe.common.enums.TicketStatus;
-import com.corporation.servicedeskbe.common.enums.UserStatus;
+import com.corporation.servicedeskbe.audit.service.AuditLogService;
+import com.corporation.servicedeskbe.common.enums.*;
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
+import com.corporation.servicedeskbe.notification.service.NotificationService;
+import com.corporation.servicedeskbe.sla.service.SlaService;
 import com.corporation.servicedeskbe.ticket.dto.*;
 import com.corporation.servicedeskbe.ticket.entity.Ticket;
 import com.corporation.servicedeskbe.ticket.entity.TicketCategory;
@@ -16,6 +17,8 @@ import com.corporation.servicedeskbe.ticket.utils.TicketWorkflowValidator;
 import com.corporation.servicedeskbe.user.entity.User;
 import com.corporation.servicedeskbe.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -27,8 +30,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
-
 
 @Service
 @RequiredArgsConstructor
@@ -39,14 +42,24 @@ public class TicketService {
     private final TicketHistoryRepository historyRepository;
     private final UserRepository userRepository;
     private final TicketWorkflowValidator workflowValidator;
+    private final SlaService slaService;
+    private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
+    @Caching(evict = {
+            @CacheEvict(value = "adminDashboard", allEntries = true),
+            @CacheEvict(value = "managerDashboard", allEntries = true)
+    })
     @Transactional
     public TicketResponse createTicket(CreateTicketRequest request, User currentUser) {
         User creator = userRepository.findById(currentUser.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Creator not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Creator not found"));
 
         TicketCategory category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new IllegalArgumentException("Category not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.categoryId()));
+        if (!category.isActive()) {
+            throw new IllegalArgumentException("Cannot create ticket with an inactive category");
+        }
 
         TicketPriority priority = request.priority() != null ? request.priority() : TicketPriority.MEDIUM;
 
@@ -59,13 +72,36 @@ public class TicketService {
                 .status(TicketStatus.NEW)
                 .createdBy(creator)
                 .department(category.getDefaultDepartment())
-                .slaDueAt(calculateSlaDeadline(priority))
                 .build();
 
         Ticket saved = ticketRepository.save(ticket);
-        recordHistory(saved, creator, HistoryActionType.CREATED, "status", null, TicketStatus.NEW.name(), "Ticket created");
+        slaService.initializeTicketSla(saved);
+        ticketRepository.save(saved);
 
-        return toResponse(saved);
+        recordHistory(saved, creator, HistoryActionType.CREATED, "status", null, TicketStatus.NEW.name(), "Ticket created");
+        auditLogService.log(creator.getId(), "TICKET_CREATED", "Ticket", saved.getId(), null, saved.getTicketNumber());
+
+        TicketResponse response = toResponse(saved);
+
+        // Notify active managers in the responsible department
+        if (saved.getDepartment() != null) {
+            Long deptId = saved.getDepartment().getId();
+            userRepository.findAgentsByDepartment(deptId, RoleName.ROLE_MANAGER, true)
+                    .forEach(manager -> {
+                        if (!manager.getId().equals(creator.getId())) {
+                            notificationService.notifyUser(
+                                    manager.getId(),
+                                    saved.getId(),
+                                    "New Ticket Submitted: " + saved.getTicketNumber(),
+                                    creator.getFullName() + " created \"" + saved.getTitle() + "\".",
+                                    NotificationType.TICKET_CREATED
+                            );
+                        }
+                    });
+            notificationService.publishTicketTopicUpdate(saved.getId(), deptId, response);
+        }
+
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -82,10 +118,34 @@ public class TicketService {
         return toResponse(ticket);
     }
 
+    @Transactional(readOnly = true)
+    public List<TicketHistoryResponse> getTicketHistory(Long id, User currentUser) {
+        Ticket ticket = findTicketOrThrow(id);
+        verifyCanViewTicket(ticket, currentUser);
+        return historyRepository.findByTicketIdOrderByCreatedAtAsc(ticket.getId()).stream()
+                .map(h -> new TicketHistoryResponse(
+                        h.getId(),
+                        ticket.getId(),
+                        h.getChangedBy().getId(),
+                        h.getChangedBy().getFullName(),
+                        h.getActionType(),
+                        h.getFieldName(),
+                        h.getOldValue(),
+                        h.getNewValue(),
+                        h.getNote(),
+                        h.getCreatedAt()
+                ))
+                .toList();
+    }
+
+    @Caching(evict = {
+            @CacheEvict(value = "adminDashboard", allEntries = true),
+            @CacheEvict(value = "managerDashboard", allEntries = true)
+    })
     @Transactional
     public TicketResponse updateTicket(Long id, UpdateTicketRequest request, User currentUser) {
         Ticket ticket = findTicketOrThrow(id);
-        ensureNotClosed(ticket); // Rule 8
+        ensureNotTerminal(ticket);
 
         boolean isCreator = ticket.getCreatedBy().getId().equals(currentUser.getId());
         boolean isPrivileged = currentUser.hasRole("ADMIN") || isManagerOfTicketDepartment(ticket, currentUser);
@@ -100,7 +160,10 @@ public class TicketService {
         }
 
         TicketCategory category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new IllegalArgumentException("Category not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.categoryId()));
+        if (!category.isActive()) {
+            throw new IllegalArgumentException("Cannot assign ticket to an inactive category");
+        }
 
         ticket.setTitle(request.title().trim());
         ticket.setDescription(request.description().trim());
@@ -113,28 +176,31 @@ public class TicketService {
         return toResponse(ticketRepository.save(ticket));
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "adminDashboard", allEntries = true),
+            @CacheEvict(value = "managerDashboard", allEntries = true)
+    })
     @Transactional
     public TicketResponse assignAgent(Long id, AssignTicketRequest request, User currentUser) {
         Ticket ticket = findTicketOrThrow(id);
-        ensureNotClosed(ticket); // Rule 8
+        ensureNotTerminal(ticket);
 
         // Rule 3: Only ADMIN or MANAGER of the ticket's department can assign
         if (!currentUser.hasRole("ADMIN") && !isManagerOfTicketDepartment(ticket, currentUser)) {
             throw new AccessDeniedException("Only an Admin or the department Manager can assign tickets");
         }
 
-        // Rule 4: Cannot assign to inactive or non-agent users
+        // Rule 4: Cannot assign to inactive or non-agent users, or agents outside ticket's department
         User agent = userRepository.findById(request.agentId())
-                .orElseThrow(() -> new IllegalArgumentException("Agent not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Agent not found with id: " + request.agentId()));
         if (!agent.hasRole("AGENT")) {
             throw new IllegalArgumentException("Target user does not have the AGENT role");
         }
         if (agent.getStatus() != UserStatus.ACTIVE) {
             throw new IllegalStateException("Cannot assign ticket to an inactive or locked agent");
         }
-
-        if (ticket.getDepartment() != null && agent.getDepartment() != null
-                && !ticket.getDepartment().getId().equals(agent.getDepartment().getId())) {
+        if (ticket.getDepartment() != null
+                && (agent.getDepartment() == null || !ticket.getDepartment().getId().equals(agent.getDepartment().getId()))) {
             throw new IllegalArgumentException("Agent does not belong to the ticket's assigned department");
         }
 
@@ -153,16 +219,34 @@ public class TicketService {
 
         Ticket saved = ticketRepository.save(ticket);
 
-        // Rule 5: Every assignment change creates a history record
+        // Rule 5: Every assignment change creates a history and audit record
         recordHistory(saved, currentUser, action, "assignedTo", previousAssignee, agent.getFullName(), request.note());
+        auditLogService.log(currentUser.getId(), "TICKET_" + action.name(), "Ticket", saved.getId(), previousAssignee, agent.getFullName());
 
-        return toResponse(saved);
+        TicketResponse response = toResponse(saved);
+        if (!agent.getId().equals(currentUser.getId())) {
+            notificationService.notifyUser(
+                    agent.getId(),
+                    saved.getId(),
+                    "Ticket Assigned: " + saved.getTicketNumber(),
+                    "You have been assigned to ticket \"" + saved.getTitle() + "\".",
+                    NotificationType.TICKET_ASSIGNED
+            );
+        }
+        Long deptId = saved.getDepartment() != null ? saved.getDepartment().getId() : null;
+        notificationService.publishTicketTopicUpdate(saved.getId(), deptId, response);
+
+        return response;
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "adminDashboard", allEntries = true),
+            @CacheEvict(value = "managerDashboard", allEntries = true)
+    })
     @Transactional
     public TicketResponse changePriority(Long id, ChangePriorityRequest request, User currentUser) {
         Ticket ticket = findTicketOrThrow(id);
-        ensureNotClosed(ticket); // Rule 8
+        ensureNotTerminal(ticket);
 
         boolean isAssignedAgent = ticket.getAssignedTo() != null && ticket.getAssignedTo().getId().equals(currentUser.getId());
         if (!currentUser.hasRole("ADMIN") && !isManagerOfTicketDepartment(ticket, currentUser) && !isAssignedAgent) {
@@ -172,14 +256,24 @@ public class TicketService {
         TicketPriority oldPriority = ticket.getPriority();
         if (oldPriority != request.priority()) {
             ticket.setPriority(request.priority());
-            ticket.setSlaDueAt(ticket.getCreatedAt().plus(getSlaDuration(request.priority())));
+            slaService.recalculateOnPriorityChange(ticket);
             recordHistory(ticket, currentUser, HistoryActionType.PRIORITY_CHANGED,
                     "priority", oldPriority.name(), request.priority().name(), request.note());
+            auditLogService.log(currentUser.getId(), "TICKET_PRIORITY_CHANGED", "Ticket",
+                    ticket.getId(), oldPriority.name(), request.priority().name());
         }
 
-        return toResponse(ticketRepository.save(ticket));
+        Ticket saved = ticketRepository.save(ticket);
+        TicketResponse response = toResponse(saved);
+        Long deptId = saved.getDepartment() != null ? saved.getDepartment().getId() : null;
+        notificationService.publishTicketTopicUpdate(saved.getId(), deptId, response);
+        return response;
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "adminDashboard", allEntries = true),
+            @CacheEvict(value = "managerDashboard", allEntries = true)
+    })
     @Transactional
     public TicketResponse changeStatus(Long id, ChangeStatusRequest request, User currentUser) {
         Ticket ticket = findTicketOrThrow(id);
@@ -191,30 +285,48 @@ public class TicketService {
             throw new AccessDeniedException("Managers can only change status of tickets in their own department");
         }
 
-        // Validate workflow transition & role permissions (Step 4.3 + Rules 2, 7, 8)
+        // Validate workflow transition & role permissions
         workflowValidator.validateTransition(ticket, request.status(), request.note(), currentUser);
 
         TicketStatus oldStatus = ticket.getStatus();
         TicketStatus newStatus = request.status();
         ticket.setStatus(newStatus);
 
-        if (newStatus == TicketStatus.RESOLVED) {
-            ticket.setResolvedAt(Instant.now());
+        Instant now = Instant.now();
+        boolean actorIsStaff = currentUser.hasRole("AGENT") || currentUser.hasRole("MANAGER") || currentUser.hasRole("ADMIN");
+
+        if (newStatus == TicketStatus.IN_PROGRESS && actorIsStaff) {
+            slaService.recordFirstResponse(ticket.getId(), now);
+        } else if (newStatus == TicketStatus.RESOLVED) {
+            ticket.setResolvedAt(now);
             ticket.setResolutionNote(request.note().trim());
-        } else if (newStatus == TicketStatus.CLOSED) {
-            ticket.setClosedAt(Instant.now());
+            slaService.recordResolution(ticket.getId(), now);
+        } else if (newStatus == TicketStatus.CLOSED || newStatus == TicketStatus.CANCELLED) {
+            ticket.setClosedAt(now);
         } else if (newStatus == TicketStatus.REOPENED) {
             ticket.setResolvedAt(null);
+            slaService.clearResolutionOnReopen(ticket.getId());
         }
 
         Ticket saved = ticketRepository.save(ticket);
 
-        // Rule 6: Every status change creates a history record
-        HistoryActionType action = (newStatus == TicketStatus.REOPENED)
-                ? HistoryActionType.REOPENED : HistoryActionType.STATUS_CHANGED;
+        HistoryActionType action = switch (newStatus) {
+            case REOPENED -> HistoryActionType.REOPENED;
+            case RESOLVED -> HistoryActionType.RESOLVED;
+            case CLOSED -> HistoryActionType.CLOSED;
+            case CANCELLED -> HistoryActionType.CANCELLED;
+            default -> HistoryActionType.STATUS_CHANGED;
+        };
         recordHistory(saved, currentUser, action, "status", oldStatus.name(), newStatus.name(), request.note());
+        auditLogService.log(currentUser.getId(), "TICKET_STATUS_" + newStatus.name(), "Ticket",
+                saved.getId(), oldStatus.name(), newStatus.name());
 
-        return toResponse(saved);
+        TicketResponse response = toResponse(saved);
+        notifyOnStatusChange(saved, oldStatus, newStatus, currentUser);
+        Long deptId = saved.getDepartment() != null ? saved.getDepartment().getId() : null;
+        notificationService.publishTicketTopicUpdate(saved.getId(), deptId, response);
+
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -233,7 +345,8 @@ public class TicketService {
 
     @Transactional(readOnly = true)
     public Page<TicketResponse> getDepartmentTickets(Pageable pageable, User currentUser) {
-        User fullUser = userRepository.findById(currentUser.getId()).orElseThrow();
+        User fullUser = userRepository.findById(currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
         if (fullUser.getDepartment() == null) {
             throw new IllegalStateException("Current user is not assigned to any department");
         }
@@ -245,12 +358,40 @@ public class TicketService {
 
     // --- Helper Methods ---
 
+    private void notifyOnStatusChange(Ticket ticket, TicketStatus oldStatus, TicketStatus newStatus, User actor) {
+        String title = "Ticket Status Updated: " + ticket.getTicketNumber();
+        String msg = "Ticket \"" + ticket.getTitle() + "\" moved from " + oldStatus + " to " + newStatus + ".";
+
+        if (!ticket.getCreatedBy().getId().equals(actor.getId())
+                && ticket.getCreatedBy().getStatus() == UserStatus.ACTIVE) {
+            notificationService.notifyUser(
+                    ticket.getCreatedBy().getId(),
+                    ticket.getId(),
+                    title,
+                    msg,
+                    NotificationType.STATUS_CHANGED
+            );
+        }
+
+        if (ticket.getAssignedTo() != null
+                && !ticket.getAssignedTo().getId().equals(actor.getId())
+                && ticket.getAssignedTo().getStatus() == UserStatus.ACTIVE) {
+            notificationService.notifyUser(
+                    ticket.getAssignedTo().getId(),
+                    ticket.getId(),
+                    title,
+                    msg,
+                    NotificationType.STATUS_CHANGED
+            );
+        }
+    }
+
     private void verifyCanViewTicket(Ticket ticket, User currentUser) {
         if (currentUser.hasRole("ADMIN")) return;
-        if (ticket.getCreatedBy().getId().equals(currentUser.getId())) return; // Rule 1
+        if (ticket.getCreatedBy().getId().equals(currentUser.getId())) return;
         if (currentUser.hasRole("AGENT") && ticket.getAssignedTo() != null
-                && ticket.getAssignedTo().getId().equals(currentUser.getId())) return; // Rule 2
-        if (currentUser.hasRole("MANAGER") && isManagerOfTicketDepartment(ticket, currentUser)) return; // Rule 3
+                && ticket.getAssignedTo().getId().equals(currentUser.getId())) return;
+        if (currentUser.hasRole("MANAGER") && isManagerOfTicketDepartment(ticket, currentUser)) return;
 
         throw new AccessDeniedException("You do not have permission to view this ticket");
     }
@@ -268,15 +409,15 @@ public class TicketService {
                 .orElse(null);
     }
 
-    private void ensureNotClosed(Ticket ticket) {
-        if (ticket.getStatus() == TicketStatus.CLOSED) {
-            throw new IllegalStateException("Closed tickets cannot be modified");
+    private void ensureNotTerminal(Ticket ticket) {
+        if (ticket.getStatus() == TicketStatus.CLOSED || ticket.getStatus() == TicketStatus.CANCELLED) {
+            throw new IllegalStateException("Terminal tickets (" + ticket.getStatus() + ") cannot be modified");
         }
     }
 
     private Ticket findTicketOrThrow(Long id) {
-        return ticketRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Ticket not found with id: " + id));
+        return ticketRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with id: " + id));
     }
 
     private void recordHistory(Ticket ticket, User actor, HistoryActionType action,
@@ -300,21 +441,8 @@ public class TicketService {
         return "TKT-" + datePart + "-" + randomPart;
     }
 
-    private Instant calculateSlaDeadline(TicketPriority priority) {
-        return Instant.now().plus(getSlaDuration(priority));
-    }
-
-    private Duration getSlaDuration(TicketPriority priority) {
-        return switch (priority) {
-            case CRITICAL -> Duration.ofHours(4);
-            case HIGH -> Duration.ofHours(8);
-            case MEDIUM -> Duration.ofHours(24);
-            case LOW -> Duration.ofHours(72);
-        };
-    }
-
     private String computeSlaStatus(Ticket ticket) {
-        if (ticket.getSlaDueAt() == null) return "N/A";
+        if (ticket.getStatus() == TicketStatus.CANCELLED || ticket.getSlaDueAt() == null) return "N/A";
         if (ticket.getStatus() == TicketStatus.RESOLVED || ticket.getStatus() == TicketStatus.CLOSED) {
             Instant end = ticket.getResolvedAt() != null ? ticket.getResolvedAt() : Instant.now();
             return end.isAfter(ticket.getSlaDueAt()) ? "BREACHED" : "MET";
