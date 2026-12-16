@@ -20,6 +20,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -41,6 +43,7 @@ public class TicketController {
 
     @GetMapping
     public ResponseEntity<Page<TicketResponse>> searchTickets(
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String ticketNumber,
             @RequestParam(required = false) TicketStatus status,
             @RequestParam(required = false) TicketPriority priority,
@@ -57,7 +60,7 @@ public class TicketController {
             @AuthenticationPrincipal User currentUser) {
 
         TicketFilterRequest filter = new TicketFilterRequest(
-                ticketNumber, status, priority, categoryId, assignedToId,
+                keyword, ticketNumber, status, priority, categoryId, assignedToId,
                 departmentId, createdFrom, createdTo, slaStatus
         );
         Pageable pageable = buildPageable(page, size, sortBy, direction);
@@ -68,6 +71,12 @@ public class TicketController {
     public ResponseEntity<TicketResponse> getTicketById(@PathVariable Long id,
                                                         @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ticketService.getTicketById(id, currentUser));
+    }
+
+    @GetMapping("/{id}/history")
+    public ResponseEntity<List<TicketHistoryResponse>> getTicketHistory(@PathVariable Long id,
+                                                                        @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ticketService.getTicketHistory(id, currentUser));
     }
 
     @PutMapping("/{id}")
@@ -100,7 +109,23 @@ public class TicketController {
         return ResponseEntity.ok(ticketService.changeStatus(id, request, currentUser));
     }
 
-    @GetMapping("/my-tickets")
+    @PostMapping("/{id}/close")
+    public ResponseEntity<TicketResponse> closeTicket(@PathVariable Long id,
+                                                      @RequestBody(required = false) Map<String, String> body,
+                                                      @AuthenticationPrincipal User currentUser) {
+        String note = body != null ? body.get("note") : null;
+        return ResponseEntity.ok(ticketService.changeStatus(id, new ChangeStatusRequest(TicketStatus.CLOSED, note), currentUser));
+    }
+
+    @PostMapping("/{id}/reopen")
+    public ResponseEntity<TicketResponse> reopenTicket(@PathVariable Long id,
+                                                       @RequestBody(required = false) Map<String, String> body,
+                                                       @AuthenticationPrincipal User currentUser) {
+        String note = body != null ? body.getOrDefault("note", body.get("reason")) : null;
+        return ResponseEntity.ok(ticketService.changeStatus(id, new ChangeStatusRequest(TicketStatus.REOPENED, note), currentUser));
+    }
+
+    @GetMapping({"/my-tickets", "/my"})
     public ResponseEntity<Page<TicketResponse>> getMyTickets(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -111,7 +136,7 @@ public class TicketController {
     }
 
     @PreAuthorize("hasAnyRole('AGENT', 'MANAGER', 'ADMIN')")
-    @GetMapping("/assigned-to-me")
+    @GetMapping({"/assigned-to-me", "/assigned"})
     public ResponseEntity<Page<TicketResponse>> getAssignedToMe(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,

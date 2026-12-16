@@ -7,5 +7,6 @@ public enum TicketStatus {
     WAITING_FOR_EMPLOYEE,
     RESOLVED,
     CLOSED,
-    REOPENED
+    REOPENED,
+    CANCELLED
 }

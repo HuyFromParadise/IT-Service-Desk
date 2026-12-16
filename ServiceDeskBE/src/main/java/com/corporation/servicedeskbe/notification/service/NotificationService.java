@@ -1,6 +1,7 @@
 package com.corporation.servicedeskbe.notification.service;
 
 import com.corporation.servicedeskbe.common.enums.NotificationType;
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
 import com.corporation.servicedeskbe.notification.dto.NotificationResponse;
 import com.corporation.servicedeskbe.notification.dto.TopicBroadcastEvent;
 import com.corporation.servicedeskbe.notification.dto.UserNotificationCreatedEvent;
@@ -79,7 +80,7 @@ public class NotificationService {
     @Transactional
     public NotificationResponse markAsRead(Long notificationId, User currentUser) {
         Notification notification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new IllegalArgumentException("Notification not found: " + notificationId));
+                .orElseThrow(() -> new ResourceNotFoundException("Notification not found: " + notificationId));
 
         if (!notification.getUser().getId().equals(currentUser.getId())) {
             throw new AccessDeniedException("You cannot modify another user's notification");

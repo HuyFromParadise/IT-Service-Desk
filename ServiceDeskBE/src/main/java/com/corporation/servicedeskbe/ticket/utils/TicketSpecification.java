@@ -20,25 +20,40 @@ public class TicketSpecification {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // 1. Role-based data isolation (Rules 1 & 3)
-            if (currentUser.hasRole("EMPLOYEE")
-                    && !currentUser.hasRole("AGENT")
-                    && !currentUser.hasRole("MANAGER")
-                    && !currentUser.hasRole("ADMIN")) {
-                predicates.add(cb.equal(root.get("createdBy").get("id"), currentUser.getId()));
-            } else if (currentUser.hasRole("MANAGER") && !currentUser.hasRole("ADMIN")) {
+            // 1. Fail-closed role-based data isolation (Req 2.1 & 7.3)
+            if (currentUser.hasRole("ADMIN")) {
+                // System-wide visibility
+            } else if (currentUser.hasRole("MANAGER")) {
                 if (managerDepartmentId != null) {
-                    predicates.add(cb.equal(root.get("department").get("id"), managerDepartmentId));
+                    predicates.add(cb.or(
+                            cb.equal(root.get("department").get("id"), managerDepartmentId),
+                            cb.equal(root.get("createdBy").get("id"), currentUser.getId())
+                    ));
                 } else {
-                    predicates.add(cb.disjunction()); // Manager with no department sees none
+                    predicates.add(cb.equal(root.get("createdBy").get("id"), currentUser.getId()));
                 }
+            } else if (currentUser.hasRole("AGENT")) {
+                predicates.add(cb.or(
+                        cb.equal(root.get("assignedTo").get("id"), currentUser.getId()),
+                        cb.equal(root.get("createdBy").get("id"), currentUser.getId())
+                ));
+            } else {
+                // EMPLOYEE / USER / any other non-privileged role: strictly own created tickets
+                predicates.add(cb.equal(root.get("createdBy").get("id"), currentUser.getId()));
             }
 
             if (filter == null) {
                 return cb.and(predicates.toArray(new Predicate[0]));
             }
 
-            // 2. Dynamic query filters (Step 4.6)
+            // 2. Dynamic query filters (Req 3.9)
+            if (filter.keyword() != null && !filter.keyword().isBlank()) {
+                String pattern = "%" + filter.keyword().trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("ticketNumber")), pattern),
+                        cb.like(cb.lower(root.get("title")), pattern)
+                ));
+            }
             if (filter.ticketNumber() != null && !filter.ticketNumber().isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("ticketNumber")),
                         "%" + filter.ticketNumber().trim().toLowerCase() + "%"));

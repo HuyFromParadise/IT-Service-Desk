@@ -62,6 +62,9 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
         String email = jwtTokenProvider.getEmailFromToken(token);
         UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+        if (!userDetails.isEnabled() || !userDetails.isAccountNonLocked()) {
+            throw new AccessDeniedException("User account is inactive or locked");
+        }
 
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());

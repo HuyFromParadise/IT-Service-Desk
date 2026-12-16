@@ -3,7 +3,7 @@ package com.corporation.servicedeskbe.user.repository;
 import com.corporation.servicedeskbe.common.enums.RoleName;
 import com.corporation.servicedeskbe.common.enums.UserStatus;
 import com.corporation.servicedeskbe.user.entity.User;
-import io.lettuce.core.dynamic.annotation.Param;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 

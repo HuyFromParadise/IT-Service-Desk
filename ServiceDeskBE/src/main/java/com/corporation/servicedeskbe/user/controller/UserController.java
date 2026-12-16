@@ -25,8 +25,9 @@ public class UserController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
-    public ResponseEntity<UserDetailResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(request));
+    public ResponseEntity<UserDetailResponse> createUser(@Valid @RequestBody CreateUserRequest request,
+                                                         @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(request, currentUser));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -34,6 +35,11 @@ public class UserController {
     public ResponseEntity<Page<UserDetailResponse>> getUsers(
             @PageableDefault(size = 10, sort = "id") Pageable pageable) {
         return ResponseEntity.ok(userService.getUsers(pageable));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserDetailResponse> getMe(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.getUserById(currentUser.getId(), currentUser));
     }
 
     @GetMapping("/{id}")
@@ -52,15 +58,17 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}/status")
     public ResponseEntity<UserDetailResponse> updateUserStatus(@PathVariable Long id,
-                                                               @Valid @RequestBody UpdateUserStatusRequest request) {
-        return ResponseEntity.ok(userService.updateUserStatus(id, request));
+                                                               @Valid @RequestBody UpdateUserStatusRequest request,
+                                                               @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.updateUserStatus(id, request, currentUser));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}/roles")
     public ResponseEntity<UserDetailResponse> updateUserRoles(@PathVariable Long id,
-                                                              @Valid @RequestBody UpdateUserRolesRequest request) {
-        return ResponseEntity.ok(userService.updateUserRoles(id, request));
+                                                              @Valid @RequestBody UpdateUserRolesRequest request,
+                                                              @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.updateUserRoles(id, request, currentUser));
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")

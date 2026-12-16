@@ -1,5 +1,6 @@
 package com.corporation.servicedeskbe.ticket.service;
 
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
 import com.corporation.servicedeskbe.ticket.entity.Ticket;
 import com.corporation.servicedeskbe.ticket.repository.TicketRepository;
 import com.corporation.servicedeskbe.user.entity.User;
@@ -17,7 +18,7 @@ public class TicketAccessService {
 
     public Ticket getAuthorizedTicket(Long ticketId, User currentUser) {
         Ticket ticket = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new IllegalArgumentException("Ticket not found with id: " + ticketId));
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found with id: " + ticketId));
 
         if (!isAuthorizedParticipant(ticket, currentUser)) {
             throw new AccessDeniedException("You are not an authorized participant on this ticket");

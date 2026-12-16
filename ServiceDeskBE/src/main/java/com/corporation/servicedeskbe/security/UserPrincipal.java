@@ -29,22 +29,37 @@ public class UserPrincipal implements UserDetails {
                 .toList();
     }
 
+    public Long getId() {
+        return id;
+    }
+
     public boolean hasRole(String role) {
         String target = role.startsWith("ROLE_") ? role : "ROLE_" + role;
         return authorities.stream().anyMatch(a -> a.getAuthority().equals(target));
     }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of();
+        return authorities;
     }
 
     @Override
     public @Nullable String getPassword() {
-        return "";
+        return password;
     }
 
     @Override
     public String getUsername() {
-        return "";
+        return email;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    @Override
+    public boolean isAccountNonLocked() {
+        return accountNonLocked;
     }
 }

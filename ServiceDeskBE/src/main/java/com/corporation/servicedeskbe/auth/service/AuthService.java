@@ -1,10 +1,12 @@
 package com.corporation.servicedeskbe.auth.service;
 
+import com.corporation.servicedeskbe.audit.service.AuditLogService;
 import com.corporation.servicedeskbe.auth.dto.*;
 import com.corporation.servicedeskbe.auth.entity.RefreshToken;
 import com.corporation.servicedeskbe.auth.repository.RefreshTokenRepository;
 import com.corporation.servicedeskbe.common.enums.RoleName;
 import com.corporation.servicedeskbe.common.enums.UserStatus;
+import com.corporation.servicedeskbe.common.exception.ResourceNotFoundException;
 import com.corporation.servicedeskbe.department.entity.Department;
 import com.corporation.servicedeskbe.department.repository.DepartmentRepository;
 import com.corporation.servicedeskbe.role.entity.Role;
@@ -14,6 +16,7 @@ import com.corporation.servicedeskbe.user.entity.User;
 import com.corporation.servicedeskbe.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -37,29 +40,32 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+    private final AuditLogService auditLogService;
 
     @Value("${jwt.refresh-token-expiration-ms}")
     private Long refreshExpirationMs;
 
+    @CacheEvict(value = "adminDashboard", allEntries = true)
     @Transactional
-    public UserResponse register(RegisterRequest request){
-        if(userRepository.existsByEmail(request.email())){
+    public UserResponse register(RegisterRequest request) {
+        String normalizedEmail = request.email().toLowerCase().trim();
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new IllegalArgumentException("Email is already registered");
         }
 
-        Role defaultRole = roleRepository.findByName(RoleName.ROLE_USER)
-                .orElseThrow(() -> new IllegalArgumentException("Default role ROLE_USER not found"));
+        Role defaultRole = roleRepository.findByName(RoleName.ROLE_EMPLOYEE)
+                .or(() -> roleRepository.findByName(RoleName.ROLE_USER))
+                .orElseThrow(() -> new IllegalStateException("Default role ROLE_EMPLOYEE not found"));
 
         Department department = null;
-
-        if(request.departmentId() != null){
+        if (request.departmentId() != null) {
             department = departmentRepository.findById(request.departmentId())
-                    .orElseThrow(() -> new IllegalArgumentException("Department not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Department not found with id: " + request.departmentId()));
         }
 
         User user = User.builder()
-                .fullName(request.fullName())
-                .email(request.email().toLowerCase().trim())
+                .fullName(request.fullName().trim())
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.password()))
                 .status(UserStatus.ACTIVE)
                 .roles(Set.of(defaultRole))
@@ -67,22 +73,25 @@ public class AuthService {
                 .build();
 
         User saved = userRepository.save(user);
+        auditLogService.log(saved.getId(), "USER_REGISTERED", "User", saved.getId(), null, saved.getEmail());
         return toUserResponse(saved);
     }
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
+        String normalizedEmail = request.email().toLowerCase().trim();
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email().toLowerCase().trim(), request.password())
+                new UsernamePasswordAuthenticationToken(normalizedEmail, request.password())
         );
 
-        User user = userRepository.findByEmail(request.email().toLowerCase().trim())
+        User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
+        auditLogService.log(user.getId(), "USER_LOGIN", "User", user.getId(), null, user.getEmail());
         return issueTokenPair(user);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BadCredentialsException.class)
     public AuthResponse refresh(RefreshTokenRequest request) {
         String tokenHash = jwtService.hashRefreshToken(request.refreshToken());
         RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash)

@@ -23,7 +23,7 @@ public class SlaWarningScheduler {
     private final NotificationRepository notificationRepository;
     private final NotificationService notificationService;
 
-    @Scheduled(fixedRate = 300_000) // Every 5 minutes
+    // Superseded by SlaMonitorScheduler (which tracks both response and resolution warnings/breaches via TicketSla)
     @Transactional
     public void checkApproachingSlaDeadlines() {
         Instant now = Instant.now();

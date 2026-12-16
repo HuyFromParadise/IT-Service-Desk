@@ -1,5 +1,6 @@
 package com.corporation.servicedeskbe.audit.service;
 
+import com.corporation.servicedeskbe.audit.dto.AuditLogResponse;
 import com.corporation.servicedeskbe.audit.entity.AuditLog;
 import com.corporation.servicedeskbe.audit.repository.AuditLogRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,14 +40,26 @@ public class AuditLogService {
     }
 
     @Transactional(readOnly = true)
-    public Page<AuditLog> getAuditLogs(String entityType, Long entityId, Long userId, Pageable pageable) {
+    public Page<AuditLogResponse> getAuditLogs(String entityType, Long entityId, Long userId, Pageable pageable) {
+        Page<AuditLog> page;
         if (entityType != null && entityId != null) {
-            return auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc(entityType, entityId, pageable);
+            page = auditLogRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc(entityType, entityId, pageable);
+        } else if (userId != null) {
+            page = auditLogRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+        } else {
+            page = auditLogRepository.findAllByOrderByCreatedAtDesc(pageable);
         }
-        if (userId != null) {
-            return auditLogRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
-        }
-        return auditLogRepository.findAllByOrderByCreatedAtDesc(pageable);
+        return page.map(a -> new AuditLogResponse(
+                a.getId(),
+                a.getUserId(),
+                a.getAction(),
+                a.getEntityType(),
+                a.getEntityId(),
+                a.getOldValue(),
+                a.getNewValue(),
+                a.getIpAddress(),
+                a.getCreatedAt()
+        ));
     }
 
     private String resolveClientIp() {
