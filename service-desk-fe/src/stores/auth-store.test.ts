@@ -25,6 +25,14 @@ describe("useAuthStore", () => {
     expect(useAuthStore.getState().activeRole).toBe("ADMIN");
   });
 
+  it("honors a server-resolved active role when hydrating a user", () => {
+    useAuthStore.getState().setUser(MULTI_ROLE_USER, "AGENT");
+    expect(useAuthStore.getState().activeRole).toBe("AGENT");
+
+    useAuthStore.getState().setUser(MULTI_ROLE_USER, "MANAGER");
+    expect(useAuthStore.getState().activeRole).toBe("ADMIN");
+  });
+
   it("switches to a role the user holds and remembers it in a cookie", () => {
     useAuthStore.getState().setUser(MULTI_ROLE_USER);
 
