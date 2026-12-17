@@ -10,11 +10,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toApiError } from "@/lib/api-error";
+import { postLoginRoute } from "@/lib/permissions";
+import { useAuthStore } from "@/stores/auth-store";
 import { login } from "../api";
 import { loginSchema, type LoginInput, type LoginValues } from "../schemas";
 import { PasswordInput } from "./password-input";
 
-export function LoginForm() {
+interface LoginFormProps {
+  /** Raw `next` query value; sanitized and role-checked before navigating. */
+  next?: string;
+}
+
+export function LoginForm({ next }: LoginFormProps) {
   const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(null);
 
@@ -31,14 +38,15 @@ export function LoginForm() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      await login({
+      const user = await login({
         email: values.email,
         password: values.password,
         rememberMe: values.rememberMe,
       });
+      useAuthStore.getState().setUser(user);
       toast.success("Signed in successfully");
-      // Day 3 replaces this with a role-aware redirect.
-      router.push("/");
+      router.push(postLoginRoute(user.roles, next));
+      router.refresh();
     } catch (error) {
       const normalized = toApiError(error);
       setFormError(normalized.message);
