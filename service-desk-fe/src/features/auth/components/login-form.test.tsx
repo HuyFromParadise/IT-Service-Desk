@@ -28,11 +28,13 @@ vi.mock("sonner", () => ({
   toast: { success: mocks.toastSuccess, error: mocks.toastError },
 }));
 
-const AUTH_RESPONSE = {
-  accessToken: "access-token",
-  refreshToken: "refresh-token",
-  tokenType: "Bearer",
-  expiresIn: 900,
+const USER = {
+  id: 1,
+  fullName: "Nguyen Van A",
+  email: "User@Example.com",
+  status: "ACTIVE",
+  departmentName: null,
+  roles: ["ROLE_EMPLOYEE"],
 };
 
 async function fillValidCredentials(user: ReturnType<typeof userEvent.setup>) {
@@ -71,9 +73,9 @@ describe("LoginForm", () => {
     expect(mocks.login).not.toHaveBeenCalled();
   });
 
-  it("submits trimmed credentials and navigates after a successful login", async () => {
+  it("submits trimmed credentials and navigates to the role dashboard", async () => {
     const user = userEvent.setup();
-    mocks.login.mockResolvedValueOnce(AUTH_RESPONSE);
+    mocks.login.mockResolvedValueOnce(USER);
     render(<LoginForm />);
 
     await fillValidCredentials(user);
@@ -86,7 +88,43 @@ describe("LoginForm", () => {
         rememberMe: false,
       }),
     );
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/"));
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/employee/dashboard"),
+    );
+  });
+
+  it("returns to the requested in-app page after login when the role may access it", async () => {
+    const user = userEvent.setup();
+    mocks.login.mockResolvedValueOnce(USER);
+    render(<LoginForm next="/employee/my-requests" />);
+
+    await fillValidCredentials(user);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/employee/my-requests"),
+    );
+  });
+
+  it("ignores an off-site or unauthorized next target", async () => {
+    const user = userEvent.setup();
+    mocks.login.mockResolvedValue(USER);
+
+    const { unmount } = render(<LoginForm next="//evil.example.com" />);
+    await fillValidCredentials(user);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/employee/dashboard"),
+    );
+    unmount();
+    mocks.push.mockClear();
+
+    render(<LoginForm next="/admin/users" />);
+    await fillValidCredentials(user);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/employee/dashboard"),
+    );
   });
 
   it("announces authentication errors in an alert and stays on the page", async () => {
@@ -109,7 +147,7 @@ describe("LoginForm", () => {
 
   it("disables the submit button while the request is pending", async () => {
     const user = userEvent.setup();
-    let resolveLogin!: (value: typeof AUTH_RESPONSE) => void;
+    let resolveLogin!: (value: typeof USER) => void;
     mocks.login.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveLogin = resolve;
@@ -124,8 +162,10 @@ describe("LoginForm", () => {
     await waitFor(() => expect(submit).toBeDisabled());
     expect(submit).toHaveTextContent("Signing in");
 
-    resolveLogin(AUTH_RESPONSE);
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/"));
+    resolveLogin(USER);
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/employee/dashboard"),
+    );
   });
 
   it("toggles password visibility with an accessible button", async () => {

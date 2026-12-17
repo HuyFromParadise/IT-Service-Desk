@@ -3,7 +3,17 @@ import { LoginForm } from "@/features/auth/components/login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const params = await searchParams;
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
@@ -12,7 +22,7 @@ export default function LoginPage() {
           Sign in to your account to continue.
         </p>
       </div>
-      <LoginForm />
+      <LoginForm next={firstParam(params.next)} />
     </div>
   );
 }
