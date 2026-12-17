@@ -8,7 +8,13 @@ import { getMe } from "../api";
  * Hydrates the client auth store from `GET /api/auth/me` when a dashboard
  * layout mounts. Cookies stay httpOnly; the store only holds the profile.
  */
-export function SessionProvider({ children }: { children: React.ReactNode }) {
+export function SessionProvider({
+  children,
+  initialRole,
+}: {
+  children: React.ReactNode;
+  initialRole?: string | null;
+}) {
   React.useEffect(() => {
     if (useAuthStore.getState().user) {
       useAuthStore.getState().setHydrated(true);
@@ -18,7 +24,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     getMe()
       .then((user) => {
-        if (!cancelled) useAuthStore.getState().setUser(user);
+        if (!cancelled) useAuthStore.getState().setUser(user, initialRole);
       })
       .catch(() => {
         // Middleware/layout guard already handles unauthenticated visitors.
@@ -30,7 +36,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialRole]);
 
   return <>{children}</>;
 }

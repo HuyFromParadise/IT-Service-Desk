@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { primaryRole, resolveActiveRole, toAppRoles, type AppRole } from "@/lib/permissions";
+import { resolveActiveRole, toAppRoles, type AppRole } from "@/lib/permissions";
 import { SESSION_COOKIES } from "@/lib/session";
 import type { UserResponse } from "@/types/api";
 
@@ -16,7 +16,7 @@ interface AuthState {
   user: UserResponse | null;
   activeRole: AppRole | null;
   hydrated: boolean;
-  setUser: (user: UserResponse | null) => void;
+  setUser: (user: UserResponse | null, activeRole?: string | null) => void;
   setHydrated: (hydrated: boolean) => void;
   /** Switch the UI area for multi-role users; returns false if not permitted. */
   switchRole: (role: AppRole) => boolean;
@@ -28,10 +28,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   activeRole: null,
   hydrated: false,
 
-  setUser: (user) =>
+  setUser: (user, activeRole) =>
     set({
       user,
-      activeRole: user ? primaryRole(user.roles) : null,
+      activeRole: user ? resolveActiveRole(user.roles, activeRole) : null,
     }),
 
   setHydrated: (hydrated) => set({ hydrated }),

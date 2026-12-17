@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { RolePlaceholder } from "@/features/dashboard/components/role-placeholder";
+import { PlaceholderPage } from "@/components/layout/placeholder-page";
 
-export const metadata: Metadata = { title: "Employee dashboard" };
+export const metadata: Metadata = { title: "Employee Dashboard" };
 
 export default function EmployeeDashboardPage() {
   return (
-    <RolePlaceholder
-      title="Employee dashboard"
-      description="Your requests, recent activity and quick ticket actions will appear here."
+    <PlaceholderPage
+      role="EMPLOYEE"
+      path="/employee/dashboard"
+      title="Employee Dashboard"
+      description="Your requests, recent activity and quick ticket actions."
     />
   );
 }
