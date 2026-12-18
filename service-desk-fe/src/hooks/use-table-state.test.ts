@@ -165,6 +165,25 @@ describe("useTableState", () => {
     );
   });
 
+  it("updates multiple filters atomically, removes empty values and resets to page 1", () => {
+    mocks.search = "?page=3&status=OPEN&priority=HIGH&subject=vpn";
+    const { result } = renderHook(() => useTableState(DEFAULTS));
+
+    act(() =>
+      result.current.setFilters({
+        createdFrom: "2026-12-01",
+        createdTo: "2026-12-18",
+        priority: null,
+        subject: "",
+      }),
+    );
+
+    expect(mocks.replace).toHaveBeenLastCalledWith(
+      "/manager/tickets?status=OPEN&createdFrom=2026-12-01&createdTo=2026-12-18",
+      { scroll: false },
+    );
+  });
+
   it("toggles direction for the active sort column and starts new columns ascending", () => {
     mocks.search = "?sortBy=priority&direction=ASC";
     const { result } = renderHook(() => useTableState(DEFAULTS));

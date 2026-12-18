@@ -100,6 +100,9 @@ export interface UseTableStateResult extends TableState {
   setSize: (size: number) => void;
   setSort: (sortBy: string) => void;
   setFilter: (key: string, value: string | null | undefined) => void;
+  setFilters: (
+    updates: Record<string, string | null | undefined>,
+  ) => void;
   clearFilters: () => void;
 }
 
@@ -169,17 +172,26 @@ export function useTableState(defaults: TableDefaults = {}): UseTableStateResult
     [navigate, state],
   );
 
-  const setFilter = React.useCallback(
-    (key: string, value: string | null | undefined) => {
+  const setFilters = React.useCallback(
+    (updates: Record<string, string | null | undefined>) => {
       const filters = { ...state.filters };
-      if (value === null || value === undefined || value === "") {
-        delete filters[key];
-      } else {
-        filters[key] = value;
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null || value === undefined || value === "") {
+          delete filters[key];
+        } else {
+          filters[key] = value;
+        }
       }
       navigate({ ...state, filters, page: 1 });
     },
     [navigate, state],
+  );
+
+  const setFilter = React.useCallback(
+    (key: string, value: string | null | undefined) => {
+      setFilters({ [key]: value });
+    },
+    [setFilters],
   );
 
   const clearFilters = React.useCallback(
@@ -187,5 +199,13 @@ export function useTableState(defaults: TableDefaults = {}): UseTableStateResult
     [navigate, state],
   );
 
-  return { ...state, setPage, setSize, setSort, setFilter, clearFilters };
+  return {
+    ...state,
+    setPage,
+    setSize,
+    setSort,
+    setFilter,
+    setFilters,
+    clearFilters,
+  };
 }
