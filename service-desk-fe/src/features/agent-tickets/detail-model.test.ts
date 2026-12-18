@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { TicketHistoryResponse, TicketResponse } from "@/types/api";
 import {
   buildAgentBackHref,
+  buildResolutionNote,
   canDeleteAttachment,
   deriveAssignmentInfo,
+  describeHistoryEntry,
+  getAgentActionAvailability,
   getSlaInfo,
 } from "./detail-model";
+import type { TicketStatus } from "@/types/api";
 
 function ticket(
   overrides: Partial<TicketResponse> = {},
@@ -200,5 +204,243 @@ describe("canDeleteAttachment", () => {
   it("blocks deletes on terminal tickets", () => {
     expect(canDeleteAttachment(11, 11, "CLOSED")).toBe(false);
     expect(canDeleteAttachment(11, 11, "CANCELLED")).toBe(false);
+  });
+});
+
+describe("getAgentActionAvailability", () => {
+  const matrix: Array<{
+    status: TicketStatus;
+    targets: TicketStatus[];
+    start: boolean;
+    resume: boolean;
+    requestInfo: boolean;
+    resolve: boolean;
+    comment: boolean;
+  }> = [
+    {
+      status: "NEW",
+      targets: [],
+      start: false,
+      resume: false,
+      requestInfo: false,
+      resolve: false,
+      comment: true,
+    },
+    {
+      status: "OPEN",
+      targets: ["IN_PROGRESS"],
+      start: true,
+      resume: false,
+      requestInfo: false,
+      resolve: false,
+      comment: true,
+    },
+    {
+      status: "IN_PROGRESS",
+      targets: ["WAITING_FOR_EMPLOYEE", "RESOLVED"],
+      start: false,
+      resume: false,
+      requestInfo: true,
+      resolve: true,
+      comment: true,
+    },
+    {
+      status: "WAITING_FOR_EMPLOYEE",
+      targets: ["IN_PROGRESS"],
+      start: false,
+      resume: true,
+      requestInfo: false,
+      resolve: false,
+      comment: true,
+    },
+    {
+      status: "RESOLVED",
+      targets: [],
+      start: false,
+      resume: false,
+      requestInfo: false,
+      resolve: false,
+      comment: true,
+    },
+    {
+      status: "REOPENED",
+      targets: ["IN_PROGRESS"],
+      start: false,
+      resume: true,
+      requestInfo: false,
+      resolve: false,
+      comment: true,
+    },
+    {
+      status: "CLOSED",
+      targets: [],
+      start: false,
+      resume: false,
+      requestInfo: false,
+      resolve: false,
+      comment: false,
+    },
+    {
+      status: "CANCELLED",
+      targets: [],
+      start: false,
+      resume: false,
+      requestInfo: false,
+      resolve: false,
+      comment: false,
+    },
+  ];
+
+  it.each(matrix)(
+    "mirrors the backend agent permissions for $status",
+    ({ status, targets, start, resume, requestInfo, resolve, comment }) => {
+      const availability = getAgentActionAvailability(status);
+
+      expect(availability.statusTargets).toEqual(targets);
+      expect(availability.canStartWorking).toBe(start);
+      expect(availability.canContinueWorking).toBe(resume);
+      expect(availability.canRequestInfo).toBe(requestInfo);
+      expect(availability.canResolve).toBe(resolve);
+      expect(availability.canComment).toBe(comment);
+      expect(availability.canUpload).toBe(comment);
+    },
+  );
+});
+
+describe("buildResolutionNote", () => {
+  it("blocks an empty or whitespace-only summary", () => {
+    expect(buildResolutionNote({ summary: "" })).toBeNull();
+    expect(buildResolutionNote({ summary: "   " })).toBeNull();
+    expect(buildResolutionNote({ summary: "\n\t" })).toBeNull();
+  });
+
+  it("formats summary, details and optional root cause", () => {
+    expect(
+      buildResolutionNote({
+        summary: "  Reconnected VPN client  ",
+        details: "Reset the adapter and reissued the profile.",
+        rootCause: "Stale network profile",
+      }),
+    ).toBe(
+      "Resolution Summary: Reconnected VPN client\n\nResolution Details: Reset the adapter and reissued the profile.\n\nRoot Cause: Stale network profile",
+    );
+
+    expect(
+      buildResolutionNote({
+        summary: "Reconnected VPN client",
+        details: "  ",
+        rootCause: "",
+      }),
+    ).toBe("Resolution Summary: Reconnected VPN client");
+  });
+});
+
+describe("describeHistoryEntry", () => {
+  function entry(
+    overrides: Partial<TicketHistoryResponse>,
+  ): TicketHistoryResponse {
+    return {
+      id: 1,
+      ticketId: 12,
+      changedById: 11,
+      changedByName: "Grace Hopper",
+      actionType: "CREATED",
+      fieldName: null,
+      oldValue: null,
+      newValue: null,
+      note: null,
+      createdAt: "2026-12-17T10:00:00.000Z",
+      ...overrides,
+    };
+  }
+
+  it("describes lifecycle actions in plain language", () => {
+    expect(describeHistoryEntry(entry({ actionType: "CREATED" }))).toEqual({
+      label: "Ticket created",
+      detail: null,
+      category: "created",
+    });
+    expect(
+      describeHistoryEntry(
+        entry({
+          actionType: "STATUS_CHANGED",
+          oldValue: "OPEN",
+          newValue: "IN_PROGRESS",
+        }),
+      ),
+    ).toEqual({
+      label: "Status changed",
+      detail: "Open to In Progress",
+      category: "status",
+    });
+    expect(
+      describeHistoryEntry(entry({ actionType: "RESOLVED" })),
+    ).toEqual({ label: "Ticket resolved", detail: null, category: "resolved" });
+    expect(describeHistoryEntry(entry({ actionType: "REOPENED" }))).toEqual({
+      label: "Ticket reopened",
+      detail: null,
+      category: "reopened",
+    });
+  });
+
+  it("describes assignments, priority, comments and attachments", () => {
+    expect(
+      describeHistoryEntry(
+        entry({ actionType: "ASSIGNED", newValue: "Grace Hopper" }),
+      ),
+    ).toEqual({
+      label: "Agent assigned",
+      detail: "Grace Hopper",
+      category: "assigned",
+    });
+    expect(
+      describeHistoryEntry(
+        entry({
+          actionType: "PRIORITY_CHANGED",
+          oldValue: "HIGH",
+          newValue: "CRITICAL",
+        }),
+      ),
+    ).toEqual({
+      label: "Priority changed",
+      detail: "High to Critical",
+      category: "priority",
+    });
+    expect(
+      describeHistoryEntry(
+        entry({ actionType: "COMMENT_ADDED", newValue: "PUBLIC_COMMENT" }),
+      ),
+    ).toEqual({
+      label: "Comment added",
+      detail: "Public reply",
+      category: "comment",
+    });
+    expect(
+      describeHistoryEntry(
+        entry({ actionType: "COMMENT_ADDED", newValue: "INTERNAL_NOTE" }),
+      ),
+    ).toEqual({
+      label: "Comment added",
+      detail: "Internal note",
+      category: "comment",
+    });
+    expect(
+      describeHistoryEntry(
+        entry({ actionType: "ATTACHMENT_UPLOADED", newValue: "vpn.log" }),
+      ),
+    ).toEqual({
+      label: "Attachment uploaded",
+      detail: "vpn.log",
+      category: "attachment",
+    });
+    expect(
+      describeHistoryEntry(
+        entry({ actionType: "ATTACHMENT_DELETED", oldValue: "vpn.log" }),
+      ),
+    ).toEqual({
+      label: "Attachment deleted",
+      detail: "vpn.log",
+      category: "attachment",
+    });
   });
 });
