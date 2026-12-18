@@ -298,7 +298,7 @@ export function Sidebar({
                   </p>
                 ) : null}
               </div>
-              <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[0.65rem] font-semibold tracking-wide text-muted-foreground">
+              <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[0.65rem] font-semibold tracking-wide text-foreground">
                 {activeRole}
               </span>
             </div>

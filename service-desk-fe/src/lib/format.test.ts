@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatRelativeTime, getInitials } from "./format";
+import {
+  formatDate,
+  formatLongDate,
+  formatRelativeTime,
+  getInitials,
+} from "./format";
 
 const NOW = new Date("2026-12-16T12:00:00.000Z");
 
@@ -55,5 +60,28 @@ describe("getInitials", () => {
     expect(getInitials("Cher")).toBe("C");
     expect(getInitials("   ")).toBe("?");
     expect(getInitials("")).toBe("?");
+  });
+});
+
+describe("formatDate", () => {
+  it("formats a compact absolute date from Date or ISO input", () => {
+    expect(formatDate(new Date("2026-12-18T12:00:00.000Z"))).toBe(
+      "Dec 18, 2026",
+    );
+    expect(formatDate("2026-01-05T08:00:00.000Z")).toBe("Jan 5, 2026");
+  });
+
+  it("returns a placeholder for invalid or missing values", () => {
+    expect(formatDate("not-a-date")).toBe("—");
+    expect(formatDate(null)).toBe("—");
+    expect(formatDate(undefined)).toBe("—");
+  });
+});
+
+describe("formatLongDate", () => {
+  it("formats a weekday date for the dashboard welcome header", () => {
+    expect(formatLongDate(new Date("2026-12-18T12:00:00.000Z"))).toBe(
+      "Friday, December 18, 2026",
+    );
   });
 });

@@ -18,6 +18,33 @@ const ABSOLUTE_DATE = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+const LONG_DATE = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+
+const INVALID_DATE_PLACEHOLDER = "—";
+
+function toValidDate(input: Date | string): Date | null {
+  const date = typeof input === "string" ? new Date(input) : input;
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Compact absolute date such as `Dec 18, 2026`. */
+export function formatDate(input: Date | string | null | undefined): string {
+  if (!input) return INVALID_DATE_PLACEHOLDER;
+  const date = toValidDate(input);
+  return date ? ABSOLUTE_DATE.format(date) : INVALID_DATE_PLACEHOLDER;
+}
+
+/** Long weekday date such as `Friday, December 18, 2026`. */
+export function formatLongDate(input: Date | string): string {
+  const date = toValidDate(input);
+  return date ? LONG_DATE.format(date) : INVALID_DATE_PLACEHOLDER;
+}
+
 /**
  * Compact relative timestamp for tables, comment threads and notifications.
  * Future timestamps are clamped to "just now" (clock skew tolerance).
