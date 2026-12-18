@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { ProfileView } from "@/features/profile/components/profile-view";
 
 export const metadata: Metadata = { title: "My Profile" };
 
 export default function AdminProfilePage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/profile"
-      title="My Profile"
-      description="View and update your profile and password."
-    />
-  );
+  return <ProfileView />;
 }

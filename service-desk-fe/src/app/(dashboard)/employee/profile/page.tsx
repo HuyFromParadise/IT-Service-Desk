@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { EmployeeProfile } from "@/features/profile/components/employee-profile";
 
 export const metadata: Metadata = { title: "My Profile" };
 
 export default function EmployeeProfilePage() {
-  return (
-    <PlaceholderPage
-      role="EMPLOYEE"
-      path="/employee/profile"
-      title="My Profile"
-      description="View and update your profile and password."
-    />
-  );
+  return <EmployeeProfile />;
 }
