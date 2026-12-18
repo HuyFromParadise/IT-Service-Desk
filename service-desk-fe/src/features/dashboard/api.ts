@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
 import type {
+  AgentDashboardResponse,
   EmployeeDashboardResponse,
   Page,
   TicketResponse,
@@ -43,6 +44,48 @@ export async function getMyDashboardTickets(): Promise<TicketResponse[]> {
   const rest = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, index) =>
       getMyTicketsPage(index + 1),
+    ),
+  );
+
+  return [...first.content, ...rest.flatMap((page) => page.content)];
+}
+
+/** Summary counts from `GET /api/dashboard/agent`. */
+export async function getAgentDashboard(): Promise<AgentDashboardResponse> {
+  const { data } = await api.get<AgentDashboardResponse>("/dashboard/agent");
+  return data;
+}
+
+async function getAssignedTicketsPage(
+  page: number,
+): Promise<Page<TicketResponse>> {
+  const { data } = await api.get<Page<TicketResponse>>(
+    "/tickets/assigned-to-me",
+    {
+      params: {
+        page,
+        size: MY_TICKETS_PAGE_SIZE,
+        sortBy: "createdAt",
+        direction: "DESC",
+      },
+    },
+  );
+  return data;
+}
+
+/**
+ * Every ticket assigned to the current agent across all pages; the view
+ * derives cards, charts, the pending table and alerts from this list.
+ */
+export async function getAssignedDashboardTickets(): Promise<TicketResponse[]> {
+  const first = await getAssignedTicketsPage(0);
+  const totalPages = Math.max(1, first.totalPages);
+
+  if (totalPages === 1) return first.content;
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) =>
+      getAssignedTicketsPage(index + 1),
     ),
   );
 
