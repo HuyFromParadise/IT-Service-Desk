@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { AgentMyTicketsView } from "@/features/agent-tickets/components/agent-my-tickets-view";
 
 export const metadata: Metadata = { title: "My Assigned Tickets" };
 
 export default function AgentMyTicketsPage() {
-  return (
-    <PlaceholderPage
-      role="AGENT"
-      path="/agent/my-tickets"
-      title="My Assigned Tickets"
-      description="All tickets currently assigned to you."
-    />
-  );
+  return <AgentMyTicketsView />;
 }
