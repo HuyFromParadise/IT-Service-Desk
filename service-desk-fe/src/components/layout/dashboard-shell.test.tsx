@@ -27,6 +27,10 @@ vi.mock("@/features/auth/api", () => ({
   logout: mocks.logout,
 }));
 
+vi.mock("@/features/notifications/components/notification-bell", () => ({
+  NotificationBell: () => <button type="button">Notifications</button>,
+}));
+
 describe("DashboardShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
