@@ -4,7 +4,6 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Bell,
   ChevronRight,
   KeyRound,
   LogOut,
@@ -31,6 +30,7 @@ import {
   getProfileHref,
 } from "@/constants/navigation";
 import { useLogout } from "@/features/auth/hooks/use-logout";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { getInitials } from "@/lib/format";
 import type { AppRole } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -139,26 +139,10 @@ export function Header({
         </div>
       ) : null}
 
-      <Link
-        href="/notifications"
-        aria-label={
-          unreadCount > 0
-            ? `Notifications, ${unreadCount} unread`
-            : "Notifications"
-        }
-        className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        <Bell className="size-4" aria-hidden="true" />
-        {unreadCount > 0 ? (
-          <span
-            aria-hidden="true"
-            data-testid="notification-count"
-            className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.65rem] leading-4 font-semibold text-white"
-          >
-            {unreadCount > 99 ? "99+" : unreadCount}
-          </span>
-        ) : null}
-      </Link>
+      <NotificationBell
+        role={activeRole}
+        fallbackUnreadCount={unreadCount}
+      />
 
       <DropdownMenu>
         <DropdownMenuTrigger

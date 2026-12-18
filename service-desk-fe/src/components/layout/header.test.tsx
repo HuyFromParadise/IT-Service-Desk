@@ -28,6 +28,25 @@ vi.mock("@/features/auth/api", () => ({
   logout: mocks.logout,
 }));
 
+vi.mock("@/features/notifications/components/notification-bell", () => ({
+  NotificationBell: ({
+    fallbackUnreadCount = 0,
+  }: {
+    fallbackUnreadCount?: number;
+  }) => (
+    <button
+      type="button"
+      aria-label={
+        fallbackUnreadCount > 0
+          ? `Notifications, ${fallbackUnreadCount} unread`
+          : "Notifications"
+      }
+    >
+      {fallbackUnreadCount > 0 ? fallbackUnreadCount : null}
+    </button>
+  ),
+}));
+
 const ADMIN_USER: UserResponse = {
   id: 1,
   fullName: "Admin One",
@@ -101,19 +120,18 @@ describe("Header", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the notification bell with an unread count", () => {
+  it("shows the notification dropdown with an unread count", () => {
     render(<Header role="ADMIN" unreadCount={3} />);
 
-    const bell = screen.getByRole("link", {
+    const bell = screen.getByRole("button", {
       name: "Notifications, 3 unread",
     });
-    expect(bell).toHaveAttribute("href", "/notifications");
     expect(bell).toHaveTextContent("3");
 
     render(<Header role="ADMIN" unreadCount={0} />);
     expect(
-      screen.getAllByRole("link", { name: "Notifications" })[0],
-    ).toHaveAttribute("href", "/notifications");
+      screen.getAllByRole("button", { name: "Notifications" })[0],
+    ).toBeInTheDocument();
   });
 
   it("opens the user menu with the spec options and role-aware profile link", async () => {
