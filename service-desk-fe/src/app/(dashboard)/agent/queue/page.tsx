@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { AgentQueueView } from "@/features/agent-tickets/components/agent-queue-view";
 
 export const metadata: Metadata = { title: "Ticket Queue" };
 
 export default function AgentQueuePage() {
-  return (
-    <PlaceholderPage
-      role="AGENT"
-      path="/agent/queue"
-      title="Ticket Queue"
-      description="Tickets waiting for employee input or reopened for follow-up."
-    />
-  );
+  return <AgentQueueView />;
 }

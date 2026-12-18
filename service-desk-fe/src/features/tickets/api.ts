@@ -3,8 +3,11 @@ import type {
   AttachmentResponse,
   CategoryResponse,
   CreateTicketRequest,
+  Page,
   TicketResponse,
 } from "@/types/api";
+
+const ASSIGNED_PAGE_SIZE = 100;
 
 export async function getCategories(): Promise<CategoryResponse[]> {
   const { data } = await api.get<CategoryResponse[]>("/categories");
@@ -16,6 +19,39 @@ export async function createTicket(
 ): Promise<TicketResponse> {
   const { data } = await api.post<TicketResponse>("/tickets", payload);
   return data;
+}
+
+async function getAssignedTicketsPage(
+  page: number,
+): Promise<Page<TicketResponse>> {
+  const { data } = await api.get<Page<TicketResponse>>(
+    "/tickets/assigned-to-me",
+    {
+      params: {
+        page,
+        size: ASSIGNED_PAGE_SIZE,
+        sortBy: "createdAt",
+        direction: "DESC",
+      },
+    },
+  );
+  return data;
+}
+
+/** Every ticket assigned to the current agent across all pages. */
+export async function getMyAssignedTickets(): Promise<TicketResponse[]> {
+  const first = await getAssignedTicketsPage(0);
+  const totalPages = Math.max(1, first.totalPages);
+
+  if (totalPages === 1) return first.content;
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) =>
+      getAssignedTicketsPage(index + 1),
+    ),
+  );
+
+  return [...first.content, ...rest.flatMap((page) => page.content)];
 }
 
 export async function uploadTicketAttachment(
