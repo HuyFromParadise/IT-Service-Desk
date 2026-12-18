@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  delete: vi.fn(),
 }));
 
 vi.mock("@/lib/axios", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/axios", () => ({
     get: mocks.get,
     post: mocks.post,
     patch: mocks.patch,
+    delete: mocks.delete,
   },
 }));
 
@@ -24,6 +26,7 @@ import {
   addTicketComment,
   changeTicketStatus,
   closeTicket,
+  deleteTicketAttachment,
   downloadTicketAttachment,
   getTicket,
   getTicketAttachments,
@@ -172,6 +175,13 @@ describe("ticket detail api", () => {
     expect(mocks.post).toHaveBeenCalledWith("/tickets/11/reopen", {
       reason: "Still disconnecting",
     });
+  });
+
+  it("deletes an attachment through DELETE /attachments/{id}", async () => {
+    mocks.delete.mockResolvedValueOnce({});
+
+    await expect(deleteTicketAttachment(8)).resolves.toBeUndefined();
+    expect(mocks.delete).toHaveBeenCalledWith("/attachments/8");
   });
 
   it("changes status through PATCH /tickets/{id}/status", async () => {

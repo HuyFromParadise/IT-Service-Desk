@@ -63,6 +63,12 @@ export async function downloadTicketAttachment(
   return data;
 }
 
+export async function deleteTicketAttachment(
+  attachmentId: number,
+): Promise<void> {
+  await api.delete(`/attachments/${attachmentId}`);
+}
+
 export async function closeTicket(
   ticketId: number,
   note?: string,
