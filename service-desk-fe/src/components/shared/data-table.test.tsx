@@ -39,6 +39,13 @@ describe("DataTable", () => {
     expect(within(table).getByText("New laptop")).toBeInTheDocument();
   });
 
+  it("makes the scrollable table region keyboard focusable", () => {
+    render(<DataTable {...baseProps} />);
+
+    const table = screen.getByRole("table", { name: "Tickets" });
+    expect(table.parentElement).toHaveAttribute("tabindex", "0");
+  });
+
   it("exposes sorting state and requests a sort on click", async () => {
     const user = userEvent.setup();
     const onSortChange = vi.fn();
