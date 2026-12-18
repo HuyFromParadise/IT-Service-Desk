@@ -31,6 +31,7 @@ import {
   getProfileHref,
 } from "@/constants/navigation";
 import { useLogout } from "@/features/auth/hooks/use-logout";
+import { getInitials } from "@/lib/format";
 import type { AppRole } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
@@ -40,14 +41,6 @@ interface HeaderProps {
   onOpenSidebar?: () => void;
   unreadCount?: number;
   className?: string;
-}
-
-function initialsFor(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  const first = parts[0]?.charAt(0) ?? "";
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? "") : "";
-  return `${first}${last}`.toUpperCase();
 }
 
 export function Header({
@@ -179,7 +172,7 @@ export function Header({
           }
         >
           <Avatar size="sm" aria-hidden="true">
-            <AvatarFallback>{initialsFor(displayName)}</AvatarFallback>
+            <AvatarFallback>{getInitials(displayName)}</AvatarFallback>
           </Avatar>
           <span className="hidden min-w-0 flex-col items-start sm:flex">
             <span className="max-w-32 truncate text-sm leading-tight font-medium">

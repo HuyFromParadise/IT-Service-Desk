@@ -12,6 +12,8 @@ const PUBLIC_PATHS = [
   "/forgot-password",
   "/reset-password",
   "/forbidden",
+  // Development-only component gallery; the page 404s in production.
+  "/dev",
 ];
 
 function isPublicPath(pathname: string): boolean {

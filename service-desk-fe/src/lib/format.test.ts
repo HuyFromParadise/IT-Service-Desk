@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatRelativeTime } from "./format";
+import { formatRelativeTime, getInitials } from "./format";
 
 const NOW = new Date("2026-12-16T12:00:00.000Z");
 
@@ -42,5 +42,18 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime(new Date("2026-12-16T12:30:00.000Z"), NOW)).toBe(
       "just now",
     );
+  });
+});
+
+describe("getInitials", () => {
+  it("uses the first and last name", () => {
+    expect(getInitials("Ada Lovelace")).toBe("AL");
+    expect(getInitials("  Grace   Brewster Murray Hopper ")).toBe("GH");
+  });
+
+  it("falls back to a single letter or question mark", () => {
+    expect(getInitials("Cher")).toBe("C");
+    expect(getInitials("   ")).toBe("?");
+    expect(getInitials("")).toBe("?");
   });
 });

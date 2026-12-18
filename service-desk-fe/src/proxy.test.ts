@@ -110,5 +110,6 @@ describe("middleware", () => {
   it("passes public paths through untouched", () => {
     expect(isNext(middleware(request("/login")))).toBe(true);
     expect(isNext(middleware(request("/forbidden")))).toBe(true);
+    expect(isNext(middleware(request("/dev/components")))).toBe(true);
   });
 });
