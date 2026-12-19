@@ -25,11 +25,22 @@ interface TicketTableProps {
   loading?: boolean;
   /** AGT-02 shows the requester; the queue does not. */
   showCreatedBy?: boolean;
+  /** MGR-02 shows the assigned agent, falling back to "Unassigned". */
+  showAssignedAgent?: boolean;
+  /** MGR-02 shows Updated At and uses the manager column order. */
+  showUpdatedAt?: boolean;
+  /** The manager table omits the raw SLA deadline column. */
+  showSlaDeadline?: boolean;
+  /** Columns rendered as sortable header buttons. */
+  sortableColumns?: readonly string[];
 }
 
+const DEFAULT_SORTABLE_COLUMNS = ["priority", "slaDueAt"] as const;
+
 /**
- * Shared ticket column set for the agent workspace screens (AGT-02 list and
- * AGT-04 queue) so both tables stay visually and behaviorally identical.
+ * Shared ticket column set for the agent and manager workspaces so tables
+ * stay visually and behaviorally consistent while each role opts into the
+ * columns it needs.
  */
 export function TicketTable({
   data,
@@ -42,8 +53,13 @@ export function TicketTable({
   empty,
   loading = false,
   showCreatedBy = false,
+  showAssignedAgent = false,
+  showUpdatedAt = false,
+  showSlaDeadline = true,
+  sortableColumns = DEFAULT_SORTABLE_COLUMNS,
 }: TicketTableProps) {
   const columns = React.useMemo(() => {
+    const sortableSet = new Set(sortableColumns);
     const base: DataTableColumn<TicketResponse>[] = [
       {
         id: "ticketNumber",
@@ -72,7 +88,7 @@ export function TicketTable({
       {
         id: "priority",
         header: "Priority",
-        sortable: true,
+        sortable: sortableSet.has("priority"),
         cell: (ticket) => (
           <PriorityBadge priority={ticket.priority} showIcon={false} />
         ),
@@ -92,20 +108,63 @@ export function TicketTable({
       });
     }
 
-    base.push(
-      {
+    if (showAssignedAgent) {
+      base.push({
+        id: "assignedToName",
+        header: "Assigned Agent",
+        cell: (ticket) =>
+          ticket.assignedToName ? (
+            ticket.assignedToName
+          ) : (
+            <span className="text-muted-foreground">Unassigned</span>
+          ),
+      });
+    }
+
+    if (showUpdatedAt) {
+      base.push(
+        {
+          id: "slaStatus",
+          header: "SLA Status",
+          cell: (ticket) =>
+            ticket.slaStatus ? (
+              <SlaBadge status={ticket.slaStatus} showIcon={false} />
+            ) : (
+              "—"
+            ),
+        },
+        {
+          id: "createdAt",
+          header: "Created At",
+          sortable: sortableSet.has("createdAt"),
+          cell: (ticket) => formatDate(ticket.createdAt),
+        },
+        {
+          id: "updatedAt",
+          header: "Updated At",
+          sortable: sortableSet.has("updatedAt"),
+          cell: (ticket) => formatDate(ticket.updatedAt),
+        },
+      );
+    } else {
+      base.push({
         id: "createdAt",
         header: "Created At",
+        sortable: sortableSet.has("createdAt"),
         cell: (ticket) => formatDate(ticket.createdAt),
-      },
-      {
-        id: "slaDueAt",
-        header: "SLA Deadline",
-        sortable: true,
-        cell: (ticket) =>
-          ticket.slaDueAt ? formatDate(ticket.slaDueAt) : "—",
-      },
-      {
+      });
+
+      if (showSlaDeadline) {
+        base.push({
+          id: "slaDueAt",
+          header: "SLA Deadline",
+          sortable: sortableSet.has("slaDueAt"),
+          cell: (ticket) =>
+            ticket.slaDueAt ? formatDate(ticket.slaDueAt) : "—",
+        });
+      }
+
+      base.push({
         id: "slaStatus",
         header: "SLA Status",
         cell: (ticket) =>
@@ -114,11 +173,18 @@ export function TicketTable({
           ) : (
             "—"
           ),
-      },
-    );
+      });
+    }
 
     return base;
-  }, [detailHref, showCreatedBy]);
+  }, [
+    detailHref,
+    showAssignedAgent,
+    showCreatedBy,
+    showSlaDeadline,
+    showUpdatedAt,
+    sortableColumns,
+  ]);
 
   return (
     <DataTable

@@ -241,14 +241,14 @@
 - [ ] **Test:** date-range change refetches and updates cards/charts consistently.
 - [ ] Verify: data limited to manager's department(s).
 
-## Day 17 — Department ticket management (MGR-02)
+## Day 17 - Department ticket management (MGR-02)
 
-- [ ] Summary cards + full filter set; `GET /api/tickets/department` with pagination/sort.
-- [ ] Table with SLA status and row actions (view, assign, reassign, change priority).
-- [ ] Priority-change dialog (`PATCH /priority`) with confirmation and audit note.
-- [ ] Reuse `ticket-table` with manager action slot.
-- [ ] **Test:** filter combination + page reset on filter change; priority change optimistic update.
-- [ ] Verify: 403 when manager requests another department's tickets.
+- [x] Summary cards + full filter set; `GET /api/tickets/department` with pagination/sort.
+- [x] Table with SLA status and row actions (view, assign, reassign, change priority).
+- [x] Priority-change dialog (`PATCH /priority`) with confirmation and audit note.
+- [x] Reuse `ticket-table` with manager action slot.
+- [x] **Test:** filter combination + page reset on filter change; priority change optimistic update.
+- [x] Verify: 403 when manager requests another department's tickets.
 
 ## Day 18 — Ticket assignment (MGR-03) & history (MGR-08)
 
