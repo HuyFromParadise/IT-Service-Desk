@@ -413,6 +413,7 @@ export function ManagerDashboard() {
     void queryClient.invalidateQueries({
       queryKey: ["ticket-detail", updated.id],
     });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 
   const handleExport = () => {

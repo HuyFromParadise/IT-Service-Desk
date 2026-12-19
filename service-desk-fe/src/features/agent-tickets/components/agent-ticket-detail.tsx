@@ -232,6 +232,7 @@ export function AgentTicketDetail({ ticketId }: AgentTicketDetailProps) {
       queryKey: ["tickets", "assigned-to-me"],
     });
     void queryClient.invalidateQueries({ queryKey: ["dashboard", "agent"] });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 
   const statusMutation = useMutation({

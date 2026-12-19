@@ -269,12 +269,12 @@
 
 ## Day 20 — SLA monitoring (MGR-06) & reports (MGR-07)
 
-- [ ] SLA cards (on track/at risk/breached, response vs resolution breaches).
-- [ ] SLA table with deadlines, time remaining, status; filters priority/agent/status/deadline.
-- [ ] Actions: view, reassign, notify agent (toast + notification endpoint if available, otherwise mailto stub).
-- [ ] Reports page: type selector, filters (date, agent, category, priority), KPI cards, charts from `/api/reports/*`, data table, CSV export.
-- [ ] **Test:** breach counting across boundary cases; CSV export includes active filters.
-- [ ] Verify: report endpoints return data for seeded range.
+- [x] SLA cards (on track/at risk/breached, response vs resolution breaches).
+- [x] SLA table with deadlines, time remaining, status; filters priority/agent/status/deadline.
+- [x] Actions: view, reassign, notify agent (toast + notification endpoint if available, otherwise mailto stub).
+- [x] Reports page: type selector, filters (date, agent, category, priority), KPI cards, charts from `/api/reports/*`, data table, CSV export.
+- [x] **Test:** breach counting across boundary cases; CSV export includes active filters.
+- [x] Verify: report endpoints return data for seeded range.
 
 **Milestone 3 checkpoint:** managers can assign, monitor, and report without admin intervention.
 

@@ -282,6 +282,7 @@ export function ManagerDepartmentTickets() {
       void queryClient.invalidateQueries({
         queryKey: ["ticket-detail", updated.id],
       });
+      void queryClient.invalidateQueries({ queryKey: ["reports"] });
     },
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -431,6 +432,7 @@ export function ManagerDepartmentTickets() {
     void queryClient.invalidateQueries({
       queryKey: ["ticket-detail", updated.id],
     });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 
   const renderRowActions = (ticket: TicketResponse) => {
