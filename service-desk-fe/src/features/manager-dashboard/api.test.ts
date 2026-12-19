@@ -18,6 +18,7 @@ vi.mock("@/lib/axios", () => ({
 import {
   assignDepartmentTicket,
   getDepartmentAgents,
+  getDepartmentAgentRoster,
   getDepartmentTickets,
   getManagerDashboard,
 } from "./api";
@@ -174,6 +175,49 @@ describe("manager dashboard api", () => {
     await expect(assignDepartmentTicket(1, 11)).resolves.toEqual(updated);
     expect(mocks.patch).toHaveBeenCalledWith("/tickets/1/assign", {
       agentId: 11,
+    });
+  });
+
+  it("includes the trimmed assignment note when provided", async () => {
+    const updated = ticket(1);
+    mocks.patch.mockResolvedValueOnce({ data: updated });
+
+    await expect(
+      assignDepartmentTicket(1, 11, "  Network specialist  "),
+    ).resolves.toEqual(updated);
+    expect(mocks.patch).toHaveBeenCalledWith("/tickets/1/assign", {
+      agentId: 11,
+      note: "Network specialist",
+    });
+  });
+
+  it("omits a blank assignment note", async () => {
+    const updated = ticket(1);
+    mocks.patch.mockResolvedValueOnce({ data: updated });
+
+    await assignDepartmentTicket(1, 11, "   ");
+    expect(mocks.patch).toHaveBeenCalledWith("/tickets/1/assign", {
+      agentId: 11,
+    });
+  });
+
+  it("requests the full agent roster including inactive agents", async () => {
+    const agents: UserDetailResponse[] = [
+      {
+        id: 13,
+        fullName: "Rita Inactive",
+        email: "rita@company.com",
+        status: "INACTIVE",
+        departmentId: 7,
+        departmentName: "IT Operations",
+        roles: ["ROLE_AGENT"],
+      },
+    ];
+    mocks.get.mockResolvedValueOnce({ data: agents });
+
+    await expect(getDepartmentAgentRoster(7)).resolves.toEqual(agents);
+    expect(mocks.get).toHaveBeenCalledWith("/users/department/7/agents", {
+      params: { activeOnly: false },
     });
   });
 });

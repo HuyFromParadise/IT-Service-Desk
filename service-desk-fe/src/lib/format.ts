@@ -25,6 +25,14 @@ const LONG_DATE = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+const DATE_TIME = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
 const INVALID_DATE_PLACEHOLDER = "—";
 
 function toValidDate(input: Date | string): Date | null {
@@ -37,6 +45,15 @@ export function formatDate(input: Date | string | null | undefined): string {
   if (!input) return INVALID_DATE_PLACEHOLDER;
   const date = toValidDate(input);
   return date ? ABSOLUTE_DATE.format(date) : INVALID_DATE_PLACEHOLDER;
+}
+
+/** Absolute date and time such as `Dec 13, 2026, 10:00 AM`. */
+export function formatDateTime(
+  input: Date | string | null | undefined,
+): string {
+  if (!input) return INVALID_DATE_PLACEHOLDER;
+  const date = toValidDate(input);
+  return date ? DATE_TIME.format(date) : INVALID_DATE_PLACEHOLDER;
 }
 
 /** Long weekday date such as `Friday, December 18, 2026`. */

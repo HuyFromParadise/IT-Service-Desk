@@ -4,11 +4,12 @@
  */
 import type {
   SlaStatus,
+  SlaStatusValue,
   TicketPriority,
   TicketStatus,
 } from "@/constants/ticket";
 
-export type { SlaStatus, TicketPriority, TicketStatus };
+export type { SlaStatus, SlaStatusValue, TicketPriority, TicketStatus };
 
 /* ------------------------------------------------------------------ */
 /* Shared                                                             */
@@ -181,7 +182,7 @@ export interface TicketResponse {
   departmentName: string | null;
   resolutionNote: string | null;
   slaDueAt: string | null;
-  slaStatus: SlaStatus | null;
+  slaStatus: SlaStatusValue | null;
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;

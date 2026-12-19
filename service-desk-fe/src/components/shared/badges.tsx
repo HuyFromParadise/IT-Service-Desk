@@ -23,7 +23,7 @@ import {
   TICKET_STATUS_META,
   type BadgeMeta,
   type BadgeTone,
-  type SlaStatus,
+  type SlaStatusValue,
   type TicketPriority,
   type TicketStatus,
 } from "@/constants/ticket";
@@ -127,15 +127,14 @@ export function SlaBadge({
   showIcon = true,
   className,
 }: {
-  status: SlaStatus;
+  status: SlaStatusValue;
   showIcon?: boolean;
   className?: string;
 }) {
-  return (
-    <MetaBadge
-      meta={SLA_STATUS_META[status]}
-      showIcon={showIcon}
-      className={className}
-    />
-  );
+  const meta: BadgeMeta = SLA_STATUS_META[status] ?? {
+    label: String(status),
+    tone: "gray",
+    icon: "minus",
+  };
+  return <MetaBadge meta={meta} showIcon={showIcon} className={className} />;
 }

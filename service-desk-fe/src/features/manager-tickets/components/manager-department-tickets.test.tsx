@@ -55,7 +55,7 @@ vi.mock("next/navigation", async () => {
 
 const mocks = vi.hoisted(() => ({
   getDepartmentTickets: vi.fn(),
-  getDepartmentAgents: vi.fn(),
+  getDepartmentAgentRoster: vi.fn(),
   assignDepartmentTicket: vi.fn(),
   changeDepartmentTicketPriority: vi.fn(),
   toastSuccess: vi.fn(),
@@ -64,7 +64,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../api", () => ({
   getDepartmentTickets: mocks.getDepartmentTickets,
-  getDepartmentAgents: mocks.getDepartmentAgents,
+  getDepartmentAgentRoster: mocks.getDepartmentAgentRoster,
   assignDepartmentTicket: mocks.assignDepartmentTicket,
   changeDepartmentTicketPriority: mocks.changeDepartmentTicketPriority,
 }));
@@ -273,7 +273,7 @@ describe("ManagerDepartmentTickets", () => {
     vi.clearAllMocks();
     nav.state.search = "";
     mocks.getDepartmentTickets.mockResolvedValue(TICKETS);
-    mocks.getDepartmentAgents.mockResolvedValue(AGENTS);
+    mocks.getDepartmentAgentRoster.mockResolvedValue(AGENTS);
     mocks.assignDepartmentTicket.mockImplementation(
       (ticketId: number, agentId: number) => {
         const agent = AGENTS.find((item) => item.id === agentId);
@@ -495,19 +495,26 @@ describe("ManagerDepartmentTickets", () => {
       within(dialog).getByRole("heading", { name: "Reassign SD-1012" }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(mocks.getDepartmentAgents).toHaveBeenCalledWith(2),
+      expect(mocks.getDepartmentAgentRoster).toHaveBeenCalledWith(2),
     );
 
-    await user.selectOptions(
-      within(dialog).getByLabelText("Assign to agent"),
-      "12",
+    await user.click(
+      await within(dialog).findByRole("radio", { name: "Select Alan Turing" }),
+    );
+    await user.type(
+      within(dialog).getByLabelText("Assignment Note"),
+      "Rebalance workload",
     );
     await user.click(
       within(dialog).getByRole("button", { name: "Reassign Agent" }),
     );
 
     await waitFor(() =>
-      expect(mocks.assignDepartmentTicket).toHaveBeenCalledWith(12, 12),
+      expect(mocks.assignDepartmentTicket).toHaveBeenCalledWith(
+        12,
+        12,
+        "Rebalance workload",
+      ),
     );
     await waitFor(() =>
       expect(mocks.toastSuccess).toHaveBeenCalledWith(
@@ -531,9 +538,12 @@ describe("ManagerDepartmentTickets", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(
-      within(dialog).getByLabelText("Assign to agent"),
-      "12",
+    await user.click(
+      await within(dialog).findByRole("radio", { name: "Select Alan Turing" }),
+    );
+    await user.type(
+      within(dialog).getByLabelText("Assignment Note"),
+      "Rebalance workload",
     );
     await user.click(
       within(dialog).getByRole("button", { name: "Reassign Agent" }),
@@ -544,6 +554,12 @@ describe("ManagerDepartmentTickets", () => {
         queryKey: ["tickets", "manager", "department"],
       }),
     );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["manager", "department-agent-roster"],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["tickets", "manager", "assignment-history"],
+    });
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ["ticket-detail", 12],
     });

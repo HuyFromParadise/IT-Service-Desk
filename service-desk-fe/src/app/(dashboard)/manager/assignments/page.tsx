@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { ManagerAssignments } from "@/features/manager-tickets/components/manager-assignments";
 
 export const metadata: Metadata = { title: "Assign Tickets" };
 
 export default function ManagerAssignmentsPage() {
-  return (
-    <PlaceholderPage
-      role="MANAGER"
-      path="/manager/assignments"
-      title="Assign Tickets"
-      description="Assign unassigned tickets to available agents."
-    />
-  );
+  return <ManagerAssignments />;
 }

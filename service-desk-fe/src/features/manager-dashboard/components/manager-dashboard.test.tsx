@@ -21,7 +21,7 @@ import { ManagerDashboard } from "./manager-dashboard";
 const mocks = vi.hoisted(() => ({
   getManagerDashboard: vi.fn(),
   getDepartmentTickets: vi.fn(),
-  getDepartmentAgents: vi.fn(),
+  getDepartmentAgentRoster: vi.fn(),
   assignDepartmentTicket: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -30,7 +30,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../api", () => ({
   getManagerDashboard: mocks.getManagerDashboard,
   getDepartmentTickets: mocks.getDepartmentTickets,
-  getDepartmentAgents: mocks.getDepartmentAgents,
+  getDepartmentAgentRoster: mocks.getDepartmentAgentRoster,
   assignDepartmentTicket: mocks.assignDepartmentTicket,
 }));
 
@@ -197,11 +197,12 @@ function renderDashboard() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const utils = render(
     <QueryClientProvider client={client}>
       <ManagerDashboard />
     </QueryClientProvider>,
   );
+  return { ...utils, client };
 }
 
 function expectStatCard(region: HTMLElement, title: string, value: string) {
@@ -221,7 +222,7 @@ describe("ManagerDashboard", () => {
     });
     mocks.getManagerDashboard.mockResolvedValue(DASHBOARD);
     mocks.getDepartmentTickets.mockResolvedValue(TICKETS);
-    mocks.getDepartmentAgents.mockResolvedValue(AGENTS);
+    mocks.getDepartmentAgentRoster.mockResolvedValue(AGENTS);
     mocks.assignDepartmentTicket.mockResolvedValue(UPDATED_TICKET);
   });
 
@@ -482,7 +483,8 @@ describe("ManagerDashboard", () => {
 
   it("assigns an unassigned ticket inline through the agent dialog", async () => {
     const user = userEvent.setup();
-    renderDashboard();
+    const { client } = renderDashboard();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
 
     const unassigned = await screen.findByRole("region", {
       name: "Unassigned Tickets",
@@ -499,19 +501,46 @@ describe("ManagerDashboard", () => {
     expect(
       await screen.findByRole("heading", { name: "Assign TKT-1" }),
     ).toBeInTheDocument();
-    const select = await screen.findByLabelText("Assign to agent");
-    fireEvent.change(select, { target: { value: "11" } });
-    await user.click(screen.getByRole("button", { name: "Assign Ticket" }));
+    await user.click(
+      await screen.findByRole("radio", { name: "Select Grace Hopper" }),
+    );
+    await user.type(
+      screen.getByLabelText("Assignment Note"),
+      "Initial triage",
+    );
+    await user.click(screen.getByRole("button", { name: "Assign Agent" }));
 
     await waitFor(() => {
-      expect(mocks.assignDepartmentTicket).toHaveBeenCalledWith(1, 11);
+      expect(mocks.assignDepartmentTicket).toHaveBeenCalledWith(
+        1,
+        11,
+        "Initial triage",
+      );
     });
     await waitFor(() => {
-      expect(mocks.getDepartmentAgents).toHaveBeenCalledWith(7);
+      expect(mocks.getDepartmentAgentRoster).toHaveBeenCalledWith(7);
     });
     expect(mocks.toastSuccess).toHaveBeenCalledWith(
       "Ticket TKT-1 assigned to Grace Hopper",
     );
+    await waitFor(
+      () =>
+        expect(invalidate).toHaveBeenCalledWith({
+          queryKey: ["dashboard", "manager"],
+        }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["tickets", "manager", "department"],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["manager", "department-agent-roster"],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["tickets", "manager", "assignment-history"],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["ticket-detail", 1],
+    });
     await waitFor(() => {
       expect(
         screen.queryByRole("heading", { name: "Assign TKT-1" }),

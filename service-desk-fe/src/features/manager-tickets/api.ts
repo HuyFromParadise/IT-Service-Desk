@@ -1,9 +1,16 @@
 import { api } from "@/lib/axios";
-import type { TicketPriority, TicketResponse } from "@/types/api";
+import type {
+  TicketHistoryResponse,
+  TicketPriority,
+  TicketResponse,
+} from "@/types/api";
+import { getDepartmentTickets } from "@/features/manager-dashboard/api";
+import type { TicketHistoryBundle } from "./model";
 
 export {
   assignDepartmentTicket,
   getDepartmentAgents,
+  getDepartmentAgentRoster,
   getDepartmentTickets,
 } from "@/features/manager-dashboard/api";
 
@@ -19,4 +26,26 @@ export async function changeDepartmentTicketPriority(
     trimmedNote ? { priority, note: trimmedNote } : { priority },
   );
   return data;
+}
+
+/**
+ * MGR-08: the backend only exposes per-ticket history. Load every ticket in
+ * the manager's department and then each ticket's history sequentially so the
+ * assignment history view never fans out unbounded requests.
+ */
+export async function getDepartmentAssignmentHistory(options: {
+  signal?: AbortSignal;
+} = {}): Promise<TicketHistoryBundle[]> {
+  const tickets = await getDepartmentTickets(options);
+  const bundles: TicketHistoryBundle[] = [];
+
+  for (const ticket of tickets) {
+    const url = `/tickets/${ticket.id}/history`;
+    const response = options.signal
+      ? await api.get<TicketHistoryResponse[]>(url, { signal: options.signal })
+      : await api.get<TicketHistoryResponse[]>(url);
+    bundles.push({ ticket, history: response.data });
+  }
+
+  return bundles;
 }

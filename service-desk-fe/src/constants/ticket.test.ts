@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SLA_STATUSES,
   SLA_STATUS_META,
+  SLA_STATUS_VALUES,
   TICKET_PRIORITIES,
   TICKET_PRIORITY_META,
   TICKET_STATUSES,
@@ -80,6 +81,27 @@ describe("SLA statuses", () => {
     expect(SLA_STATUS_META.BREACHED.label).toBe("Breached");
 
     for (const status of SLA_STATUSES) {
+      expect(SLA_STATUS_META[status].icon.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("covers backend MET and N/A values without adding them to filter statuses", () => {
+    expect([...SLA_STATUS_VALUES]).toEqual([
+      "ON_TRACK",
+      "AT_RISK",
+      "BREACHED",
+      "MET",
+      "N/A",
+    ]);
+    expect(SLA_STATUS_META.MET).toMatchObject({
+      label: "Met",
+      tone: "green",
+    });
+    expect(SLA_STATUS_META["N/A"]).toMatchObject({
+      label: "N/A",
+      tone: "gray",
+    });
+    for (const status of SLA_STATUS_VALUES) {
       expect(SLA_STATUS_META[status].icon.trim().length).toBeGreaterThan(0);
     }
   });
