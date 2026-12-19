@@ -277,6 +277,10 @@ describe("AgentTicketDetail", () => {
   });
 
   it("renders breach copy and an overdue label without negative timers", async () => {
+    const due = new Date(Date.now() - 65.5 * 60 * 1000);
+    mocks.getTicket.mockResolvedValue(
+      ticket({ slaDueAt: due.toISOString(), slaStatus: "BREACHED" }),
+    );
     renderDetail();
     const sla = await screen.findByRole("region", { name: "SLA Information" });
 
@@ -287,7 +291,15 @@ describe("AgentTicketDetail", () => {
     ).toBeInTheDocument();
     const remaining = within(sla).getByText(/Overdue by/);
     expect(remaining.textContent).not.toMatch(/-\d/);
-    expect(within(sla).getByText("Dec 18, 2026")).toBeInTheDocument();
+    expect(
+      within(sla).getByText(
+        new Intl.DateTimeFormat("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }).format(due),
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows remaining time and no breach copy for healthy SLAs", async () => {
