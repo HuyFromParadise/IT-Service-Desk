@@ -293,13 +293,14 @@
 
 ## Day 22 — User management (ADM-02)
 
-- [ ] Summary cards + filters (role, department, status, created date) + search.
-- [ ] Users table with avatar, roles, status, last login, row actions.
-- [ ] Create-user dialog/page: all fields, role multi-select, invitation method, validation.
-- [ ] User detail page: personal/account info, roles, department, last login, recent activity.
-- [ ] Activate/deactivate with confirmation; change role (`PATCH /roles`), change department.
-- [ ] **Test:** create form validation; deactivate requires confirmation; last-admin guard message.
-- [ ] Verify: created user can log in and lands on correct dashboard.
+- [x] Summary cards + filters (role, department, status, created date) + search.
+- [x] Users table with avatar, roles, status, last login, row actions.
+- [x] Create-user dialog/page: all fields, role multi-select, invitation method, validation.
+- [x] User detail page: personal/account info, roles, department, last login, recent activity.
+- [x] Activate/deactivate with confirmation; change role (`PATCH /roles`), change department.
+- [x] **Test:** create form validation; deactivate requires confirmation; last-admin guard message.
+- [x] Verify: created user can log in and lands on correct dashboard.
+  - Verification basis: create form sends password/department/roles to `POST /api/users`; backend login and frontend role-based landing are covered by existing auth/routing tests. No browser E2E was run in Day 22.
 
 ## Day 23 — Roles (ADM-03) & departments (ADM-04)
 

@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { AdminUsersList } from "@/features/admin-users/components/admin-users-list";
 
 export const metadata: Metadata = { title: "All Users" };
 
 export default function AdminUsersPage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/users"
-      title="All Users"
-      description="Manage user accounts, roles, departments and account status."
-    />
-  );
+  return <AdminUsersList />;
 }
