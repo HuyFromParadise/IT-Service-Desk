@@ -178,6 +178,7 @@ export function AgentMyTicketsView() {
       void queryClient.invalidateQueries({
         queryKey: ["tickets", "assigned-to-me"],
       });
+      void queryClient.invalidateQueries({ queryKey: ["reports"] });
       toast.success("Ticket moved to In Progress");
     },
     onError: (error) => {

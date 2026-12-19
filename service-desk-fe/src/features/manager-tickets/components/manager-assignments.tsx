@@ -89,6 +89,7 @@ export function ManagerAssignments() {
     void queryClient.invalidateQueries({
       queryKey: ["ticket-detail", updated.id],
     });
+    void queryClient.invalidateQueries({ queryKey: ["reports"] });
   };
 
   const columns: DataTableColumn<TicketResponse>[] = [
