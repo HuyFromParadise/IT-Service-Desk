@@ -296,6 +296,9 @@ export function ManagerDashboard() {
       void queryClient.invalidateQueries({
         queryKey: ["tickets", "manager", "department"],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["ticket-detail", updated.id],
+      });
       setAssigningTicket(null);
       setSelectedAgentId("");
     },

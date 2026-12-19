@@ -67,10 +67,14 @@ import {
 import { AssignAgentDialog } from "./assign-agent-dialog";
 import { PriorityChangeDialog } from "./priority-change-dialog";
 
-export const DEPARTMENT_TICKETS_QUERY_KEY = [
+export const DEPARTMENT_TICKETS_QUERY_PREFIX = [
   "tickets",
   "manager",
   "department",
+] as const;
+
+export const DEPARTMENT_TICKETS_QUERY_KEY = [
+  ...DEPARTMENT_TICKETS_QUERY_PREFIX,
   "list",
 ] as const;
 
@@ -275,10 +279,13 @@ export function ManagerDepartmentTickets() {
       void queryClient.invalidateQueries({
         queryKey: ["dashboard", "manager"],
       });
+      void queryClient.invalidateQueries({
+        queryKey: ["ticket-detail", updated.id],
+      });
     },
     onSettled: () => {
       void queryClient.invalidateQueries({
-        queryKey: DEPARTMENT_TICKETS_QUERY_KEY,
+        queryKey: DEPARTMENT_TICKETS_QUERY_PREFIX,
       });
     },
   });
@@ -423,12 +430,17 @@ export function ManagerDepartmentTickets() {
       queryKey: ["dashboard", "manager"],
     });
     void queryClient.invalidateQueries({
-      queryKey: DEPARTMENT_TICKETS_QUERY_KEY,
+      queryKey: DEPARTMENT_TICKETS_QUERY_PREFIX,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["ticket-detail", updated.id],
     });
   };
 
   const renderRowActions = (ticket: TicketResponse) => {
     const isReassign = ticket.assignedToId !== null;
+    const isTerminal =
+      ticket.status === "CLOSED" || ticket.status === "CANCELLED";
     const priorityPending =
       priorityMutation.isPending &&
       priorityMutation.variables?.ticketId === ticket.id;
@@ -449,27 +461,31 @@ export function ManagerDepartmentTickets() {
         >
           History
         </Link>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label={`${isReassign ? "Reassign" : "Assign"} agent for ${
-            ticket.ticketNumber
-          }`}
-          onClick={() => setAssigningTicket(ticket)}
-        >
-          {isReassign ? "Reassign" : "Assign"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          aria-label={`Change priority for ${ticket.ticketNumber}`}
-          disabled={priorityPending}
-          onClick={() => setPriorityTicket(ticket)}
-        >
-          Change Priority
-        </Button>
+        {!isTerminal ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`${isReassign ? "Reassign" : "Assign"} agent for ${
+              ticket.ticketNumber
+            }`}
+            onClick={() => setAssigningTicket(ticket)}
+          >
+            {isReassign ? "Reassign" : "Assign"}
+          </Button>
+        ) : null}
+        {!isTerminal ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label={`Change priority for ${ticket.ticketNumber}`}
+            disabled={priorityPending}
+            onClick={() => setPriorityTicket(ticket)}
+          >
+            Change Priority
+          </Button>
+        ) : null}
       </div>
     );
   };
