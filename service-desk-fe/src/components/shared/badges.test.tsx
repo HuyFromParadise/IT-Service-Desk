@@ -50,4 +50,23 @@ describe("SlaBadge", () => {
     expect(badge).toHaveAttribute("data-tone", meta.tone);
     expect(container.querySelector("svg")).toBeInTheDocument();
   });
+
+  it.each([
+    ["MET", "Met", "green"],
+    ["N/A", "N/A", "gray"],
+  ] as const)(
+    "renders the backend-only %s SLA status",
+    (status, label, tone) => {
+      const { container } = render(<SlaBadge status={status} />);
+
+      const badge = screen.getByText(label);
+      expect(badge).toHaveAttribute("data-tone", tone);
+      expect(container.querySelector("svg")).toBeInTheDocument();
+    },
+  );
+
+  it("falls back instead of crashing for an unexpected status value", () => {
+    render(<SlaBadge status={"PENDING" as never} />);
+    expect(screen.getByText("PENDING")).toBeInTheDocument();
+  });
 });

@@ -1,4 +1,10 @@
-import type { SortDirection, TicketResponse } from "@/types/api";
+import type {
+  HistoryActionType,
+  SortDirection,
+  TicketHistoryResponse,
+  TicketResponse,
+  UserDetailResponse,
+} from "@/types/api";
 
 export const MANAGER_TICKET_FILTER_KEYS = [
   "ticketNumber",
@@ -214,5 +220,224 @@ export function sortManagerTickets(
     }
   });
 
+  return sorted;
+}
+
+/* ------------------------------------------------------------------ */
+/* MGR-03: Ticket assignment                                          */
+/* ------------------------------------------------------------------ */
+
+/** Active-ticket count at which an agent is flagged as high workload. */
+export const AGENT_WORKLOAD_CAPACITY = 5;
+
+export interface AgentAssignmentOption {
+  id: number;
+  fullName: string;
+  email: string;
+  status: UserDetailResponse["status"];
+  active: boolean;
+  /** Derived from the backend user id because the API exposes no employee code. */
+  employeeCode: string;
+  supportedCategories: string[];
+  activeTickets: number;
+  workloadPercent: number;
+  highWorkload: boolean;
+  currentAgent: boolean;
+  selectable: boolean;
+}
+
+export function buildAgentAssignmentOptions(
+  agents: readonly UserDetailResponse[],
+  tickets: readonly TicketResponse[],
+  currentAgentId: number | null = null,
+): AgentAssignmentOption[] {
+  const ticketsByAgent = new Map<number, TicketResponse[]>();
+  for (const ticket of tickets) {
+    if (ticket.assignedToId === null) continue;
+    const list = ticketsByAgent.get(ticket.assignedToId);
+    if (list) list.push(ticket);
+    else ticketsByAgent.set(ticket.assignedToId, [ticket]);
+  }
+
+  return agents
+    .map((agent) => {
+      const assigned = ticketsByAgent.get(agent.id) ?? [];
+      const activeTickets = assigned.filter(isActive).length;
+      const categories = new Set<string>();
+      for (const ticket of assigned) {
+        if (ticket.categoryName) categories.add(ticket.categoryName);
+      }
+      const active = agent.status === "ACTIVE";
+      const currentAgent = agent.id === currentAgentId;
+      return {
+        id: agent.id,
+        fullName: agent.fullName,
+        email: agent.email,
+        status: agent.status,
+        active,
+        employeeCode: `AG-${String(agent.id).padStart(4, "0")}`,
+        supportedCategories: [...categories].sort((left, right) =>
+          left.localeCompare(right),
+        ),
+        activeTickets,
+        workloadPercent: Math.min(
+          100,
+          Math.round((activeTickets / AGENT_WORKLOAD_CAPACITY) * 100),
+        ),
+        highWorkload: activeTickets >= AGENT_WORKLOAD_CAPACITY,
+        currentAgent,
+        selectable: active && !currentAgent,
+      };
+    })
+    .sort((left, right) => {
+      if (left.active !== right.active) return left.active ? -1 : 1;
+      return left.fullName.localeCompare(right.fullName);
+    });
+}
+
+export function isAssignmentNoteValid(note: string): boolean {
+  return note.trim().length > 0;
+}
+
+export function canSubmitAssignment(
+  ticket: TicketResponse,
+  agent: AgentAssignmentOption | undefined,
+  note: string,
+): boolean {
+  return (
+    agent !== undefined &&
+    agent.selectable &&
+    agent.id !== ticket.assignedToId &&
+    isAssignmentNoteValid(note)
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* MGR-08: Assignment history                                         */
+/* ------------------------------------------------------------------ */
+
+export const ASSIGNMENT_HISTORY_FILTER_KEYS = [
+  "ticketNumber",
+  "agent",
+  "assignedById",
+  "dateFrom",
+  "dateTo",
+] as const;
+
+export type AssignmentHistoryFilterKey =
+  (typeof ASSIGNMENT_HISTORY_FILTER_KEYS)[number];
+
+export type AssignmentHistoryFilters = Partial<
+  Record<AssignmentHistoryFilterKey, string>
+>;
+
+const ASSIGNMENT_ACTION_TYPES: ReadonlySet<string> = new Set([
+  "ASSIGNED",
+  "REASSIGNED",
+  "UNASSIGNED",
+]);
+
+export interface TicketHistoryBundle {
+  ticket: TicketResponse;
+  history: readonly TicketHistoryResponse[];
+}
+
+export interface AssignmentHistoryRow {
+  id: number;
+  ticketId: number;
+  ticketNumber: string;
+  previousAgent: string;
+  newAgent: string;
+  assignedBy: string;
+  assignedById: number | null;
+  actionType: HistoryActionType;
+  note: string | null;
+  assignedAt: string;
+}
+
+export function buildAssignmentHistoryRows(
+  bundles: readonly TicketHistoryBundle[],
+): AssignmentHistoryRow[] {
+  const rows: AssignmentHistoryRow[] = [];
+  for (const bundle of bundles) {
+    for (const entry of bundle.history) {
+      if (!ASSIGNMENT_ACTION_TYPES.has(entry.actionType)) continue;
+      rows.push({
+        id: entry.id,
+        ticketId: bundle.ticket.id,
+        ticketNumber: bundle.ticket.ticketNumber,
+        previousAgent: entry.oldValue?.trim() || "Unassigned",
+        newAgent: entry.newValue?.trim() || "Unassigned",
+        assignedBy: entry.changedByName?.trim() || "System",
+        assignedById: entry.changedById,
+        actionType: entry.actionType,
+        note: entry.note?.trim() || null,
+        assignedAt: entry.createdAt,
+      });
+    }
+  }
+  return rows;
+}
+
+export function filterAssignmentHistory(
+  rows: readonly AssignmentHistoryRow[],
+  filters: AssignmentHistoryFilters,
+): AssignmentHistoryRow[] {
+  const ticketNumber = normalize(filters.ticketNumber);
+  const agent = normalize(filters.agent);
+  const assignedById = filters.assignedById?.trim() ?? "";
+  const dateFrom = filters.dateFrom ? startOfDay(filters.dateFrom) : null;
+  const dateTo = filters.dateTo ? endOfDay(filters.dateTo) : null;
+
+  return rows.filter((row) => {
+    if (
+      ticketNumber &&
+      !row.ticketNumber.toLowerCase().includes(ticketNumber)
+    ) {
+      return false;
+    }
+    if (agent) {
+      const matchesAgent =
+        row.previousAgent.toLowerCase().includes(agent) ||
+        row.newAgent.toLowerCase().includes(agent);
+      if (!matchesAgent) return false;
+    }
+    if (assignedById) {
+      if (assignedById === "system") {
+        if (row.assignedById !== null) return false;
+      } else if (String(row.assignedById ?? "") !== assignedById) {
+        return false;
+      }
+    }
+
+    const assignedAt = Date.parse(row.assignedAt);
+    if (dateFrom !== null && (Number.isNaN(assignedAt) || assignedAt < dateFrom)) {
+      return false;
+    }
+    if (dateTo !== null && (Number.isNaN(assignedAt) || assignedAt > dateTo)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function sortAssignmentHistory(
+  rows: readonly AssignmentHistoryRow[],
+  sortBy: string | null,
+  direction: SortDirection,
+): AssignmentHistoryRow[] {
+  const sorted = [...rows];
+  sorted.sort((left, right) => {
+    if (sortBy === "ticketNumber") {
+      const delta = left.ticketNumber.localeCompare(right.ticketNumber);
+      return direction === "ASC" ? delta : -delta;
+    }
+    const leftTime = Date.parse(left.assignedAt);
+    const rightTime = Date.parse(right.assignedAt);
+    const delta =
+      (Number.isNaN(leftTime) ? 0 : leftTime) -
+      (Number.isNaN(rightTime) ? 0 : rightTime);
+    return direction === "ASC" ? delta : -delta;
+  });
   return sorted;
 }

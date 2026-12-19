@@ -65,14 +65,27 @@ export async function getDepartmentAgents(
   return data;
 }
 
-/** Assign a department ticket to an agent. */
+/** Full department agent roster so inactive agents can be shown disabled. */
+export async function getDepartmentAgentRoster(
+  departmentId: number,
+): Promise<UserDetailResponse[]> {
+  const { data } = await api.get<UserDetailResponse[]>(
+    `/users/department/${departmentId}/agents`,
+    { params: { activeOnly: false } },
+  );
+  return data;
+}
+
+/** Assign or reassign a department ticket with an optional audit note. */
 export async function assignDepartmentTicket(
   ticketId: number,
   agentId: number,
+  note?: string,
 ): Promise<TicketResponse> {
+  const trimmedNote = note?.trim();
   const { data } = await api.patch<TicketResponse>(
     `/tickets/${ticketId}/assign`,
-    { agentId },
+    trimmedNote ? { agentId, note: trimmedNote } : { agentId },
   );
   return data;
 }

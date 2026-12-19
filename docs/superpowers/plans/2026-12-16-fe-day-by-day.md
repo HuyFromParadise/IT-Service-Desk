@@ -252,12 +252,12 @@
 
 ## Day 18 — Ticket assignment (MGR-03) & history (MGR-08)
 
-- [ ] Assign drawer/page: ticket summary + agent list with code, skills, active tickets, workload meter, availability.
-- [ ] High-workload warning, inactive agents disabled, assignment note required, confirm.
-- [ ] `PATCH /api/tickets/{id}/assign`; reassign flow reuses the same component.
-- [ ] Assignment history table from `GET /api/tickets/{id}/history` filtered to assignment actions + filters per spec.
-- [ ] **Test:** inactive agent cannot be selected; warning appears above threshold; duplicate assignment blocked.
-- [ ] Verify: assign → agent dashboard count increments.
+- [x] Assign drawer/page: ticket summary + agent list with code, skills, active tickets, workload meter, availability.
+- [x] High-workload warning, inactive agents disabled, assignment note required, confirm.
+- [x] `PATCH /api/tickets/{id}/assign`; reassign flow reuses the same component.
+- [x] Assignment history table from `GET /api/tickets/{id}/history` filtered to assignment actions + filters per spec.
+- [x] **Test:** inactive agent cannot be selected; warning appears above threshold; duplicate assignment blocked.
+- [x] Verify: assign → agent dashboard count increments.
 
 ## Day 19 — Agent management (MGR-04) & workload (MGR-05)
 

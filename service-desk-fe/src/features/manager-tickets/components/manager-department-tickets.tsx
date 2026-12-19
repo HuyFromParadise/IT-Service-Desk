@@ -407,12 +407,7 @@ export function ManagerDepartmentTickets() {
     priorityMutation.mutate({ ticketId, priority, note });
   };
 
-  const handleAssigned = (
-    updated: TicketResponse,
-    agentName: string | null,
-  ) => {
-    const reassign =
-      assigningTicket !== null && assigningTicket.assignedToId !== null;
+  const handleAssigned = (updated: TicketResponse) => {
     queryClient.setQueryData<TicketResponse[]>(
       DEPARTMENT_TICKETS_QUERY_KEY,
       (current) =>
@@ -420,17 +415,18 @@ export function ManagerDepartmentTickets() {
           ticket.id === updated.id ? updated : ticket,
         ),
     );
-    toast.success(
-      `Ticket ${updated.ticketNumber} ${
-        reassign ? "reassigned" : "assigned"
-      } to ${updated.assignedToName ?? agentName ?? "agent"}`,
-    );
     setAssigningTicket(null);
     void queryClient.invalidateQueries({
       queryKey: ["dashboard", "manager"],
     });
     void queryClient.invalidateQueries({
       queryKey: DEPARTMENT_TICKETS_QUERY_PREFIX,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["manager", "department-agent-roster"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["tickets", "manager", "assignment-history"],
     });
     void queryClient.invalidateQueries({
       queryKey: ["ticket-detail", updated.id],
@@ -750,6 +746,7 @@ export function ManagerDepartmentTickets() {
       {assigningTicket ? (
         <AssignAgentDialog
           ticket={assigningTicket}
+          departmentTickets={allTickets}
           onClose={() => setAssigningTicket(null)}
           onAssigned={handleAssigned}
         />

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Bar,
@@ -49,14 +49,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   TICKET_PRIORITIES,
   TICKET_STATUSES,
   TICKET_PRIORITY_META,
@@ -69,12 +61,8 @@ import { formatDate } from "@/lib/format";
 import { useAuthStore } from "@/stores/auth-store";
 import type { TicketResponse } from "@/types/api";
 import { useNow } from "../use-now";
-import {
-  assignDepartmentTicket,
-  getDepartmentAgents,
-  getDepartmentTickets,
-  getManagerDashboard,
-} from "../api";
+import { AssignAgentDialog } from "@/features/manager-tickets/components/assign-agent-dialog";
+import { getDepartmentTickets, getManagerDashboard } from "../api";
 import {
   buildAgentPerformance,
   buildSlaBuckets,
@@ -252,7 +240,6 @@ export function ManagerDashboard() {
   const [range, setRange] = React.useState<DateRange>({ from: "", to: "" });
   const [assigningTicket, setAssigningTicket] =
     React.useState<TicketResponse | null>(null);
-  const [selectedAgentId, setSelectedAgentId] = React.useState("");
 
   const dashboardQuery = useQuery({
     queryKey: ["dashboard", "manager", range.from, range.to],
@@ -266,46 +253,10 @@ export function ManagerDashboard() {
     Math.max(dashboardQuery.dataUpdatedAt, ticketsQuery.dataUpdatedAt),
   );
 
-  const departmentId = dashboardQuery.data?.departmentId ?? null;
   const departmentName =
     dashboardQuery.data?.departmentName?.trim() ||
     user?.departmentName?.trim() ||
     "Your Department";
-
-  const agentsQuery = useQuery({
-    queryKey: ["manager", "department-agents", departmentId],
-    queryFn: () => getDepartmentAgents(departmentId as number),
-    enabled: assigningTicket !== null && departmentId !== null,
-  });
-
-  const assignMutation = useMutation({
-    mutationFn: (input: { ticketId: number; agentId: number }) =>
-      assignDepartmentTicket(input.ticketId, input.agentId),
-    onSuccess: (updated, variables) => {
-      const agentName =
-        updated.assignedToName ??
-        agentsQuery.data?.find((agent) => agent.id === variables.agentId)
-          ?.fullName ??
-        "agent";
-      toast.success(
-        `Ticket ${updated.ticketNumber} assigned to ${agentName}`,
-      );
-      void queryClient.invalidateQueries({
-        queryKey: ["dashboard", "manager"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["tickets", "manager", "department"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["ticket-detail", updated.id],
-      });
-      setAssigningTicket(null);
-      setSelectedAgentId("");
-    },
-    onError: (error) => {
-      toast.error(getErrorMessage(error) ?? "Could not assign ticket");
-    },
-  });
 
   const isLoading = dashboardQuery.isPending || ticketsQuery.isPending;
   const hasError = dashboardQuery.isError || ticketsQuery.isError;
@@ -438,16 +389,29 @@ export function ManagerDashboard() {
     void ticketsQuery.refetch();
   };
 
-  const closeAssignDialog = () => {
+  const handleAssigned = (updated: TicketResponse) => {
+    queryClient.setQueryData<TicketResponse[]>(
+      ["tickets", "manager", "department", range.from, range.to],
+      (current) =>
+        current?.map((ticket) =>
+          ticket.id === updated.id ? updated : ticket,
+        ),
+    );
     setAssigningTicket(null);
-    setSelectedAgentId("");
-  };
-
-  const handleAssign = () => {
-    if (!assigningTicket || !selectedAgentId) return;
-    assignMutation.mutate({
-      ticketId: assigningTicket.id,
-      agentId: Number(selectedAgentId),
+    void queryClient.invalidateQueries({
+      queryKey: ["dashboard", "manager"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["tickets", "manager", "department"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["manager", "department-agent-roster"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["tickets", "manager", "assignment-history"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["ticket-detail", updated.id],
     });
   };
 
@@ -470,8 +434,6 @@ export function ManagerDashboard() {
       toast.error("Could not export report");
     }
   };
-
-  const agents = agentsQuery.data ?? [];
 
   return (
     <div className="min-w-0 space-y-6">
@@ -971,93 +933,14 @@ export function ManagerDashboard() {
         </>
       )}
 
-      <Dialog
-        open={assigningTicket !== null}
-        onOpenChange={(open) => {
-          if (!open) closeAssignDialog();
-        }}
-      >
-        <DialogContent>
-          {assigningTicket ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Assign {assigningTicket.ticketNumber}</DialogTitle>
-                <DialogDescription className="line-clamp-2">
-                  {assigningTicket.title}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-3">
-                {departmentId === null ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    No department is assigned to your account.
-                  </p>
-                ) : agentsQuery.isPending ? (
-                  <LoadingState label="Loading agents" rows={2} />
-                ) : agentsQuery.isError ? (
-                  <ErrorState
-                    title="Could not load department agents"
-                    description={getErrorMessage(agentsQuery.error)}
-                    onRetry={() => void agentsQuery.refetch()}
-                  />
-                ) : agents.length === 0 ? (
-                  <EmptyState
-                    title="No active agents"
-                    description="Ask an administrator to add an active agent to your department."
-                  />
-                ) : (
-                  <>
-                    <label
-                      htmlFor="assign-agent"
-                      className="text-sm font-medium"
-                    >
-                      Assign to agent
-                    </label>
-                    <select
-                      id="assign-agent"
-                      value={selectedAgentId}
-                      onChange={(event) =>
-                        setSelectedAgentId(event.target.value)
-                      }
-                      className="h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <option value="">Select an agent</option>
-                      {agents.map((agent) => (
-                        <option key={agent.id} value={String(agent.id)}>
-                          {agent.fullName}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-              </div>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={closeAssignDialog}
-                  disabled={assignMutation.isPending}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleAssign}
-                  disabled={
-                    !selectedAgentId ||
-                    agentsQuery.isPending ||
-                    agentsQuery.isError ||
-                    assignMutation.isPending
-                  }
-                >
-                  {assignMutation.isPending ? "Assigning..." : "Assign Ticket"}
-                </Button>
-              </DialogFooter>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      {assigningTicket ? (
+        <AssignAgentDialog
+          ticket={assigningTicket}
+          departmentTickets={ticketsQuery.data ?? []}
+          onClose={() => setAssigningTicket(null)}
+          onAssigned={handleAssigned}
+        />
+      ) : null}
     </div>
   );
 }

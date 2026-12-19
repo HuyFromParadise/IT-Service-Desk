@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDate,
+  formatDateTime,
   formatLongDate,
   formatRelativeTime,
   getInitials,
@@ -75,6 +76,24 @@ describe("formatDate", () => {
     expect(formatDate("not-a-date")).toBe("—");
     expect(formatDate(null)).toBe("—");
     expect(formatDate(undefined)).toBe("—");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("formats an absolute date and time for history tables", () => {
+    expect(formatDateTime("2026-12-13T10:00:00.000Z")).toBe(
+      "Dec 13, 2026, 10:00 AM",
+    );
+    expect(formatDateTime(new Date("2026-12-15T23:30:00.000Z"))).toBe(
+      "Dec 15, 2026, 11:30 PM",
+    );
+  });
+
+  it("returns a placeholder for invalid or missing values", () => {
+    const placeholder = formatDate(null);
+    expect(formatDateTime("not-a-date")).toBe(placeholder);
+    expect(formatDateTime(null)).toBe(placeholder);
+    expect(formatDateTime(undefined)).toBe(placeholder);
   });
 });
 
