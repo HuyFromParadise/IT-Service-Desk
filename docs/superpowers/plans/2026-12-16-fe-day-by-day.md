@@ -261,11 +261,11 @@
 
 ## Day 19 — Agent management (MGR-04) & workload (MGR-05)
 
-- [ ] Agent list from `GET /api/users/department/{id}/agents` + ticket aggregates; sortable columns.
-- [ ] Agent detail: personal info, workload, assigned tickets, recently resolved, performance, SLA compliance.
-- [ ] Workload view: per-agent stacked bars by priority/status, overdue counts, avg resolution, agent filter + date range, comparison table.
-- [ ] **Test:** workload aggregation math with fixture data; zero-ticket agent renders empty state.
-- [ ] Verify: agent list excludes other departments.
+- [x] Agent list from `GET /api/users/department/{id}/agents` + ticket aggregates; sortable columns.
+- [x] Agent detail: personal info, workload, assigned tickets, recently resolved, performance, SLA compliance.
+- [x] Workload view: per-agent stacked bars by priority/status, overdue counts, avg resolution, agent filter + date range, comparison table.
+- [x] **Test:** workload aggregation math with fixture data; zero-ticket agent renders empty state.
+- [x] Verify: agent list excludes other departments.
 
 ## Day 20 — SLA monitoring (MGR-06) & reports (MGR-07)
 

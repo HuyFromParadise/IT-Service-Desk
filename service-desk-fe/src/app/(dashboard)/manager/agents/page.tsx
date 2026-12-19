@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { ManagerAgentsWorkspace } from "@/features/manager-agents/components/manager-agents-workspace";
 
 export const metadata: Metadata = { title: "Agent List" };
 
 export default function ManagerAgentsPage() {
-  return (
-    <PlaceholderPage
-      role="MANAGER"
-      path="/manager/agents"
-      title="Agent List"
-      description="View agents in your department and their current workload."
-    />
-  );
+  return <ManagerAgentsWorkspace />;
 }
