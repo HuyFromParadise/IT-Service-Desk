@@ -231,11 +231,12 @@ function renderView() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const utils = render(
     <QueryClientProvider client={client}>
       <ManagerDepartmentTickets />
     </QueryClientProvider>,
   );
+  return { ...utils, client };
 }
 
 function desktopTable(): HTMLElement {
@@ -451,6 +452,33 @@ describe("ManagerDepartmentTickets", () => {
     expect(rowNumbers()[0]).toBe("SD-1004");
   });
 
+  it("omits assign and priority actions on terminal tickets", async () => {
+    renderView();
+    await screen.findByRole("table");
+
+    for (const ticketNumber of ["SD-1006", "SD-1007"]) {
+      const row = rowFor(ticketNumber);
+      expect(
+        within(row).getByRole("link", {
+          name: `View details for ${ticketNumber}`,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(row).getByRole("link", {
+          name: `View history for ${ticketNumber}`,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(row).queryByRole("button", { name: /Assign agent|Reassign agent/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(row).queryByRole("button", {
+          name: `Change priority for ${ticketNumber}`,
+        }),
+      ).not.toBeInTheDocument();
+    }
+  });
+
   it("reassigns a ticket through the assign agent dialog", async () => {
     const user = userEvent.setup();
     renderView();
@@ -489,6 +517,36 @@ describe("ManagerDepartmentTickets", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
+  });
+
+  it("invalidates department and ticket detail caches after assignment", async () => {
+    const user = userEvent.setup();
+    const { client } = renderView();
+    await screen.findByRole("table");
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    await user.click(
+      within(rowFor("SD-1012")).getByRole("button", {
+        name: "Reassign agent for SD-1012",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.selectOptions(
+      within(dialog).getByLabelText("Assign to agent"),
+      "12",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Reassign Agent" }),
+    );
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ["tickets", "manager", "department"],
+      }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["ticket-detail", 12],
+    });
   });
 
   it("applies priority changes optimistically before the request resolves", async () => {
@@ -549,6 +607,40 @@ describe("ManagerDepartmentTickets", () => {
         "Priority for SD-1012 changed to Critical",
       ),
     );
+  });
+
+  it("invalidates department and ticket detail caches after a priority change", async () => {
+    const user = userEvent.setup();
+    const { client } = renderView();
+    await screen.findByRole("table");
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+
+    await user.click(
+      within(rowFor("SD-1012")).getByRole("button", {
+        name: "Change priority for SD-1012",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.selectOptions(
+      within(dialog).getByLabelText("New priority"),
+      "CRITICAL",
+    );
+    await user.type(
+      within(dialog).getByLabelText("Audit note"),
+      "Customer impact is severe",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: "Confirm Priority Change" }),
+    );
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ["tickets", "manager", "department"],
+      }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["ticket-detail", 12],
+    });
   });
 
   it("rolls back an optimistic priority change and reports the error", async () => {
