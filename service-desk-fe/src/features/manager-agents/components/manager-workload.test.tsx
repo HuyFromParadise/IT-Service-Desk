@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ManagerDashboardResponse,
@@ -291,6 +291,16 @@ describe("ManagerWorkload", () => {
     expect(within(table).queryByText("Alan Turing")).not.toBeInTheDocument();
   });
 
+  it("falls back to all agents when agentId is outside the roster", async () => {
+    nav.search = "?agentId=99";
+    renderWorkload();
+    const table = await screen.findByRole("table");
+
+    expect(within(table).getByText("Grace Hopper")).toBeInTheDocument();
+    expect(within(table).getByText("Alan Turing")).toBeInTheDocument();
+    expect(screen.getByLabelText("Agent")).toHaveValue("");
+  });
+
   it("shows an error state with retry", async () => {
     mocks.getDepartmentTickets.mockRejectedValue(new Error("Backend down"));
     renderWorkload();
@@ -302,10 +312,9 @@ describe("ManagerWorkload", () => {
 
     mocks.getDepartmentTickets.mockResolvedValue(TICKETS);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { level: 1, name: "Agent Workload" }),
-      ).toBeInTheDocument(),
-    );
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Could not load agent workload"),
+    ).not.toBeInTheDocument();
   });
 });

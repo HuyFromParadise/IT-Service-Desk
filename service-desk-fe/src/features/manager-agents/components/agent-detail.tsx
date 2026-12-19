@@ -454,7 +454,9 @@ export function AgentDetail({ agentId }: AgentDetailProps) {
                 empty={
                   <EmptyState
                     title="No resolved tickets yet"
-                    description="Tickets resolved or closed by this agent will appear here."
+                    // TicketResponse has no resolver field, so attribution is
+                    // by current assignee; keep the copy accurate.
+                    description="Tickets assigned to this agent that are resolved or closed will appear here."
                   />
                 }
               />

@@ -126,12 +126,20 @@ export function ManagerWorkload() {
     () => buildAgentWorkloadRows(agents, filteredTickets, now),
     [agents, filteredTickets, now],
   );
+
+  // A stale or hand-edited `?agentId=` outside the roster should fall back to
+  // "All agents" so the select and the rendered data always agree.
+  const matchedAgentId =
+    agentId && agents.some((agent) => String(agent.id) === agentId)
+      ? agentId
+      : "";
+
   const visibleRows = React.useMemo(
     () =>
-      agentId
-        ? rows.filter((row) => String(row.agentId) === agentId)
+      matchedAgentId
+        ? rows.filter((row) => String(row.agentId) === matchedAgentId)
         : rows,
-    [rows, agentId],
+    [rows, matchedAgentId],
   );
 
   const visibleHasActive = visibleRows.some(agentHasActiveWorkload);
@@ -266,7 +274,7 @@ export function ManagerWorkload() {
                 <Label htmlFor="workload-agent-filter">Agent</Label>
                 <select
                   id="workload-agent-filter"
-                  value={agentId}
+                  value={matchedAgentId}
                   onChange={(event) => setAgentId(event.target.value)}
                   className={NATIVE_SELECT_CLASS}
                 >

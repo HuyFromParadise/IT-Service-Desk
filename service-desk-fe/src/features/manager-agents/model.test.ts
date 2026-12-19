@@ -254,6 +254,42 @@ describe("buildAgentStats", () => {
     });
   });
 
+  it("excludes cancelled and N/A tickets from SLA tracking", () => {
+    const tickets = [
+      ticket({
+        id: 1,
+        status: "CANCELLED",
+        assignedToId: 11,
+        slaDueAt: iso(-10),
+        slaStatus: "N/A",
+      }),
+      ticket({
+        id: 2,
+        status: "NEW",
+        assignedToId: 11,
+        slaDueAt: null,
+        slaStatus: "N/A",
+      }),
+      ticket({
+        id: 3,
+        status: "NEW",
+        assignedToId: 11,
+        slaDueAt: iso(5),
+        slaStatus: "ON_TRACK",
+      }),
+    ];
+    const grace = buildAgentStats(AGENTS[0], tickets, NOW);
+
+    expect(grace.sla).toEqual({
+      trackedTickets: 1,
+      metTickets: 1,
+      breachedTickets: 0,
+      complianceRate: 100,
+    });
+    expect(grace.activeTickets).toBe(2);
+    expect(grace.statusCounts.CANCELLED).toBe(0);
+  });
+
   it("orders recently resolved tickets newest first and caps the list", () => {
     const tickets = Array.from({ length: 7 }, (_, index) =>
       ticket({

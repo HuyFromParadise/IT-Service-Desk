@@ -29,12 +29,16 @@ export function useManagerAgentData() {
   const ticketsQuery = useQuery({
     queryKey: ["tickets", "manager", "department"],
     queryFn: ({ signal }) => getDepartmentTickets({ signal }),
+    // Backend rejects /tickets/department for managers without a department.
+    enabled: departmentId !== null,
   });
 
+  // Disabled queries stay `isPending` in TanStack Query v5, so only count
+  // roster/ticket loading once the dashboard has supplied a department.
   const isPending =
     dashboardQuery.isPending ||
-    ticketsQuery.isPending ||
-    (departmentId !== null && rosterQuery.isPending);
+    (departmentId !== null &&
+      (rosterQuery.isPending || ticketsQuery.isPending));
 
   const isError =
     dashboardQuery.isError || ticketsQuery.isError || rosterQuery.isError;
@@ -43,8 +47,10 @@ export function useManagerAgentData() {
 
   const refetch = () => {
     void dashboardQuery.refetch();
-    if (departmentId !== null) void rosterQuery.refetch();
-    void ticketsQuery.refetch();
+    if (departmentId !== null) {
+      void rosterQuery.refetch();
+      void ticketsQuery.refetch();
+    }
   };
 
   return {

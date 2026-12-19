@@ -114,6 +114,8 @@ export function buildAgentStats(
 
     const resolved = RESOLVED_STATUSES.has(ticket.status);
     if (resolved) {
+      // TicketResponse has no resolver id, so resolved/closed tickets are
+      // attributed to their current assignee.
       resolvedTickets.push(ticket);
       if (ticket.resolvedAt) {
         const created = Date.parse(ticket.createdAt);
