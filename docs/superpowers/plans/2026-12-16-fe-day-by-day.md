@@ -284,12 +284,12 @@
 
 ## Day 21 — Admin dashboard (ADM-01)
 
-- [ ] `GET /api/dashboard/admin`; 8 summary cards, refresh, date range, export.
-- [ ] Charts: volume over time, by status, by priority, by department.
-- [ ] Recent activities table and critical alerts panel (critical, breached, unassigned).
-- [ ] Quick actions: create user, create department, all tickets, SLA policy.
-- [ ] **Test:** alerts dedupe a ticket appearing in multiple conditions.
-- [ ] Verify: export respects selected range.
+- [x] `GET /api/dashboard/admin`; 8 summary cards, refresh, date range, export.
+- [x] Charts: volume over time, by status, by priority, by department.
+- [x] Recent activities table and critical alerts panel (critical, breached, unassigned).
+- [x] Quick actions: create user, create department, all tickets, SLA policy.
+- [x] **Test:** alerts dedupe a ticket appearing in multiple conditions.
+- [x] Verify: export respects selected range.
 
 ## Day 22 — User management (ADM-02)
 
