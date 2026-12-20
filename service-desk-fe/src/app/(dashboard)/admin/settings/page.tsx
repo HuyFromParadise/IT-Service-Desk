@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { AdminSettings } from "@/features/admin-settings/components/admin-settings";
 
-export const metadata: Metadata = { title: "General Settings" };
+export const metadata: Metadata = { title: "System Settings" };
 
 export default function AdminSettingsPage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/settings"
-      title="General Settings"
-      description="Configure system-wide general settings."
-    />
-  );
+  return <AdminSettings />;
 }
