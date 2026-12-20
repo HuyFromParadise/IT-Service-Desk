@@ -304,12 +304,12 @@
 
 ## Day 23 — Roles (ADM-03) & departments (ADM-04)
 
-- [ ] Role list page (name, description, assigned users, created, actions) — from `/api/roles` if backend adds it, else derive from users and flag as static.
-- [ ] Role detail with permission groups checkbox matrix (read-only until backend supports writes) and assigned users.
-- [ ] Department list, create/edit form (manager select, status), detail page with stats + member list + recent tickets.
-- [ ] Deactivate department confirmation explaining active-ticket impact.
-- [ ] **Test:** permission matrix renders all groups; department code uniqueness error surfaces inline.
-- [ ] Verify: department detail counts match ticket list.
+- [x] Role list page (name, description, assigned users, created, actions) - from `/api/roles` if backend adds it, else derive from users and flag as static.
+- [x] Role detail with permission groups checkbox matrix (read-only until backend supports writes) and assigned users.
+- [x] Department list, create/edit form (manager select, status), detail page with stats + member list + recent tickets.
+- [x] Deactivate department confirmation explaining active-ticket impact.
+- [x] **Test:** permission matrix renders all groups; department code uniqueness error surfaces inline.
+- [x] Verify: department detail counts match ticket list.
 
 ## Day 24 — Global tickets (ADM-05) & categories (ADM-06)
 

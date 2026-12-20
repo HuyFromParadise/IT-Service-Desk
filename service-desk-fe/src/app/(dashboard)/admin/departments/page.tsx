@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { DepartmentsList } from "@/features/admin-departments/components/departments-list";
 
-export const metadata: Metadata = { title: "Department List" };
+export const metadata: Metadata = { title: "Departments" };
 
 export default function AdminDepartmentsPage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/departments"
-      title="Department List"
-      description="Manage departments, managers and department status."
-    />
-  );
+  return <DepartmentsList />;
 }
