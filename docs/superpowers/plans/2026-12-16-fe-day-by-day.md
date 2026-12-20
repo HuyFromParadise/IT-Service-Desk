@@ -331,14 +331,14 @@
 
 ## Day 26 — System settings (ADM-09)
 
-- [ ] Tabbed settings: General, Ticket, Notification, Security.
-- [ ] General: app name, company, logo preview, timezone, language.
-- [ ] Ticket: number prefix preview, default priority/category, reopen rules.
-- [ ] Notification: channel toggles + template list (read-only if no endpoint).
-- [ ] Security: session/password/lockout policy fields; no secret values rendered.
-- [ ] Dirty-state guard, save confirmation, per-section validation; mark unsaved-backend items clearly.
-- [ ] **Test:** leave-page guard triggers on dirty form; prefix preview formats correctly.
-- [ ] Verify: no token/secret appears anywhere in the DOM or network response body shown to user.
+- [x] Tabbed settings: General, Ticket, Notification, Security.
+- [x] General: app name, company, logo preview, timezone, language.
+- [x] Ticket: number prefix preview, default priority/category, reopen rules.
+- [x] Notification: channel toggles + template list (read-only if no endpoint).
+- [x] Security: session/password/lockout policy fields; no secret values rendered.
+- [x] Dirty-state guard, save confirmation, per-section validation; mark unsaved-backend items clearly.
+- [x] **Test:** leave-page guard triggers on dirty form; prefix preview formats correctly.
+- [x] Verify: no token/secret appears anywhere in the DOM or network response body shown to user.
 
 **Milestone 4 checkpoint:** all 4 roles fully navigable; every screen in the inventory exists.
 
