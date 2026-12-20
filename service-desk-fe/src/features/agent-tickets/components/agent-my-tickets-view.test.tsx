@@ -96,7 +96,7 @@ function ticket(
 const ROWS: TicketResponse[] = [
   ticket(1, {
     priority: "HIGH",
-    slaDueAt: "2026-12-20T10:00:00.000Z",
+    slaDueAt: "2099-12-20T10:00:00.000Z",
     slaStatus: "ON_TRACK",
     updatedAt: "2026-12-18T08:00:00.000Z",
   }),

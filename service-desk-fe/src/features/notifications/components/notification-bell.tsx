@@ -16,8 +16,6 @@ import { getNotifications, getUnreadNotificationCount } from "../api";
 import { notificationKeys, useNotificationActions } from "../use-notification-actions";
 import { NotificationItem } from "./notification-item";
 
-export const NOTIFICATION_UNREAD_REFETCH_INTERVAL = 30_000;
-
 interface NotificationBellProps {
   role: AppRole;
   /** Used only until the first unread-count response arrives. */
@@ -40,7 +38,6 @@ export function NotificationBell({
   const unreadCountQuery = useQuery({
     queryKey: notificationKeys.unreadCount,
     queryFn: getUnreadNotificationCount,
-    refetchInterval: NOTIFICATION_UNREAD_REFETCH_INTERVAL,
   });
   const { markReadMutation } = useNotificationActions();
 

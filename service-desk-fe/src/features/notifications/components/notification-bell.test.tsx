@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationResponse, Page } from "@/types/api";
@@ -158,24 +158,5 @@ describe("NotificationBell", () => {
       within(dialog).getByRole("link", { name: "View all notifications" }),
     ).toBeInTheDocument();
   });
-
-  it("polls the unread count every 30 seconds", async () => {
-    vi.useFakeTimers();
-    renderBell();
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(mocks.getUnreadNotificationCount).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(29_999);
-    });
-    expect(mocks.getUnreadNotificationCount).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
-    });
-    expect(mocks.getUnreadNotificationCount).toHaveBeenCalledTimes(2);
-  });
 });
+

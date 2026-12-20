@@ -18,6 +18,8 @@ export const notificationKeys = {
   list: ["notifications", "list"] as const,
   recent: ["notifications", "recent"] as const,
   unreadCount: ["notifications", "unread-count"] as const,
+  localRead: ["notifications", "local-read"] as const,
+  mutation: ["notifications", "mutation"] as const,
 };
 
 type NotificationPage = Page<NotificationResponse>;
@@ -26,6 +28,7 @@ interface MutationSnapshot {
   list: NotificationPage | undefined;
   recent: NotificationPage | undefined;
   unreadCount: number | undefined;
+  localRead: number[] | undefined;
 }
 
 function errorMessage(error: unknown): string {
@@ -52,7 +55,15 @@ export function useNotificationActions() {
       unreadCount: queryClient.getQueryData<number>(
         notificationKeys.unreadCount,
       ),
+      localRead: queryClient.getQueryData<number[]>(notificationKeys.localRead),
     };
+  };
+
+  const addLocalReadIds = (ids: number[]) => {
+    if (ids.length === 0) return;
+    queryClient.setQueryData<number[]>(notificationKeys.localRead, (current) =>
+      Array.from(new Set([...(current ?? []), ...ids])),
+    );
   };
 
   const rollback = (snapshot: MutationSnapshot | undefined) => {
@@ -69,13 +80,23 @@ export function useNotificationActions() {
         snapshot.unreadCount,
       );
     }
+    if (snapshot.localRead === undefined) {
+      queryClient.removeQueries({
+        queryKey: notificationKeys.localRead,
+        exact: true,
+      });
+    } else {
+      queryClient.setQueryData(notificationKeys.localRead, snapshot.localRead);
+    }
   };
 
   const markReadMutation = useMutation({
+    mutationKey: [...notificationKeys.mutation, "mark-read"],
     mutationFn: (notification: NotificationResponse) =>
       markNotificationRead(notification.id),
     onMutate: async (notification) => {
       const snapshot = await cancelAndSnapshot();
+      if (!notification.isRead) addLocalReadIds([notification.id]);
 
       if (snapshot.list) {
         queryClient.setQueryData<NotificationPage>(
@@ -117,9 +138,17 @@ export function useNotificationActions() {
   });
 
   const markAllReadMutation = useMutation({
+    mutationKey: [...notificationKeys.mutation, "mark-all-read"],
     mutationFn: markAllNotificationsRead,
     onMutate: async () => {
       const snapshot = await cancelAndSnapshot();
+      const unreadIds = [
+        ...(snapshot.list?.content ?? []),
+        ...(snapshot.recent?.content ?? []),
+      ]
+        .filter((item) => !item.isRead)
+        .map((item) => item.id);
+      addLocalReadIds(unreadIds);
 
       for (const key of [notificationKeys.list, notificationKeys.recent]) {
         queryClient.setQueryData<NotificationPage>(key, (current) =>
