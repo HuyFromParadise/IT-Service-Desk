@@ -322,12 +322,12 @@
 
 ## Day 25 — SLA management (ADM-07) & audit logs (ADM-08)
 
-- [ ] SLA policy table + create/edit form (priority, first response, resolution, calendar, business hours, working days, holidays, active).
-- [ ] SLA performance page: cards, compliance charts by priority/department, breaches over time, table via `/api/reports/sla-compliance`.
-- [ ] Duration inputs (e.g. `4h`, `1d`) with humanized preview and validation.
-- [ ] Audit log page: filters (user, action, entity, date), table, read-only detail drawer with previous/new values diff.
-- [ ] **Test:** duration parser round-trip; audit diff renders added/removed fields distinctly.
-- [ ] Verify: audit logs cannot be edited/deleted from UI.
+- [x] SLA policy table + create/edit form (priority, first response, resolution, active; fixed backend calendar reference shown read-only because the API has no calendar/hours/holiday fields).
+- [x] SLA performance page: cards, compliance charts by priority/department, breaches over time, and ticket table (aggregate report via `/api/reports/sla-compliance`; breakdowns/trend/table derived from admin tickets and documented).
+- [x] Duration inputs (e.g. `4h`, `1d`) with humanized preview and validation.
+- [x] Audit log page: filters (user, action, entity, date), table, read-only detail drawer with previous/new values diff.
+- [x] **Test:** duration parser round-trip; audit diff renders added/removed fields distinctly.
+- [x] Verify: audit logs cannot be edited/deleted from UI.
 
 ## Day 26 — System settings (ADM-09)
 
