@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { RoleList } from "@/features/admin-roles/components/role-list";
 
 export const metadata: Metadata = { title: "Roles" };
 
 export default function AdminRolesPage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/roles"
-      title="Roles"
-      description="Review application roles and the users assigned to them."
-    />
-  );
+  return <RoleList />;
 }

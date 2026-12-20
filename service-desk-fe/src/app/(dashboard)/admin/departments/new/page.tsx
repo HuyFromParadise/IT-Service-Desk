@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { DepartmentForm } from "@/features/admin-departments/components/department-form";
 
 export const metadata: Metadata = { title: "Create Department" };
 
 export default function AdminDepartmentsNewPage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/departments/new"
-      title="Create Department"
-      description="Create a department and assign its manager."
-    />
-  );
+  return <DepartmentForm />;
 }
