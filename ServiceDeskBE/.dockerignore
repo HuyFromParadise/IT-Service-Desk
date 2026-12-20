@@ -1,0 +1,14 @@
+.git
+.gitignore
+.gitattributes
+.idea
+.junie
+.mvn
+target
+uploads
+docker-compose.yml
+HELP.md
+Dockerfile
+.dockerignore
+*.md
+*.log
