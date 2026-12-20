@@ -308,21 +308,25 @@ export function DepartmentsList() {
             title="Total Departments"
             value={summary.totalDepartments}
             icon={Building2}
+            loading={isLoading}
           />
           <StatCard
             title="Active Departments"
             value={summary.activeDepartments}
             icon={CircleCheck}
+            loading={isLoading}
           />
           <StatCard
             title="Department Members"
             value={summary.totalMembers}
             icon={Users}
+            loading={isLoading}
           />
           <StatCard
             title="Active Tickets"
             value={summary.activeTickets}
             icon={Ticket}
+            loading={isLoading}
           />
         </div>
       </section>

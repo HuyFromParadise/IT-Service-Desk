@@ -25,5 +25,26 @@ describe("PermissionsMatrix", () => {
     expect(screen.getAllByText("Administrator").length).toBeGreaterThan(0);
     expect(API_ROLES).toHaveLength(5);
     expect(Object.keys(ROLE_DESCRIPTIONS)).toHaveLength(API_ROLES.length);
+
+    const headers = Array.from(table.querySelectorAll("thead th"));
+    const adminIndex = headers.findIndex(
+      (header) => header.textContent?.trim() === "Administrator",
+    );
+    const employeeIndex = headers.findIndex(
+      (header) => header.textContent?.trim() === "Employee",
+    );
+    expect(adminIndex).toBeGreaterThan(0);
+    expect(employeeIndex).toBeGreaterThan(0);
+
+    const systemSettingsRow = within(table)
+      .getByText("System Settings")
+      .closest("tr") as HTMLElement;
+    const cells = within(systemSettingsRow).getAllByRole("cell");
+    expect(
+      within(cells[adminIndex]).getByText("Granted"),
+    ).toBeInTheDocument();
+    expect(
+      within(cells[employeeIndex]).getByText("Not granted"),
+    ).toBeInTheDocument();
   });
 });
