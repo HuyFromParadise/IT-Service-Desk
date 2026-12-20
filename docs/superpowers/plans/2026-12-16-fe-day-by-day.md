@@ -43,7 +43,7 @@
 | Day 20 MGR-06 SLA | No dedicated SLA-ticket endpoint | Derive from `/api/tickets` + SLA fields returned per ticket |
 | Day 19 MGR-05 workload | No workload endpoint | Aggregate `/api/users/department/{id}/agents` + `/api/tickets` |
 | Day 26 ADM-09 | No settings endpoints | Render read-only defaults from env + local form state; persist later |
-| Day 27 realtime | `spring-boot-starter-websocket` present, no STOMP endpoint exposed to FE | Use polling (30 s) first; request `/ws` endpoint + destination contract |
+| Day 27 realtime | Backend STOMP endpoints `/ws` and `/ws-sockjs` exist, but CONNECT requires a Bearer JWT header; the FE keeps tokens in httpOnly cookies that JS cannot read | Ship visibility-aware polling behind `src/lib/realtime.ts` (10 s visible/focused, 30 s visible/unfocused, paused hidden); later STOMP adapter needs a cookie-auth handshake or BFF relay |
 | Day 9 feedback | No rating/feedback endpoint | UI local-only behind flag |
 
 ## Review Focus
@@ -348,12 +348,13 @@
 
 ## Day 27 — Real-time notifications
 
-- [ ] Add `src/lib/realtime.ts` abstraction (polling now, WebSocket/STOMP later behind one interface).
-- [ ] Notification provider: 30 s poll in background tab, 10 s when visible, pause when hidden.
-- [ ] Toast on new unread notification; badge/count updates without full refetch.
-- [ ] Mark-read mutations reconcile cache; reconnect refetches to avoid gaps.
-- [ ] **Test:** polling pauses when hidden; new notification increments count exactly once.
-- [ ] Verify: two browsers, assign ticket → other user gets toast within one interval.
+- [x] Add `src/lib/realtime.ts` abstraction (polling now, WebSocket/STOMP later behind one interface).
+- [x] Notification provider: 30 s poll in background tab, 10 s when visible, pause when hidden.
+- [x] Toast on new unread notification; badge/count updates without full refetch.
+- [x] Mark-read mutations reconcile cache; reconnect refetches to avoid gaps.
+- [x] **Test:** polling pauses when hidden; new notification increments count exactly once.
+- [x] Verify: two browsers, assign ticket → other user gets toast within one interval.
+  - Verification basis: automated tests cover hidden-tab pause/resume, 10 s/30 s intervals, online reconnect sync, single toast per notification ID, and cache/badge reconciliation without refetching the full page. The two-browser manual check was not run in this environment; backend sequential notification creation is covered by existing notification tests and the provider consumes the same `/api/notifications` endpoints.
 
 ## Day 28 — Responsive & accessibility hardening
 

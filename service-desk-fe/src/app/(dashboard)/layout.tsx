@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { QueryProvider } from "@/components/layout/query-provider";
 import { SessionProvider } from "@/features/auth/components/session-provider";
+import { NotificationProvider } from "@/features/notifications/components/notification-provider";
 import { getSession } from "@/lib/server/session";
 
 /**
@@ -23,7 +24,11 @@ export default async function DashboardLayout({
   return (
     <SessionProvider initialRole={session.activeRole}>
       <QueryProvider>
-        <DashboardShell role={session.activeRole}>{children}</DashboardShell>
+        <NotificationProvider>
+          <DashboardShell role={session.activeRole}>
+            {children}
+          </DashboardShell>
+        </NotificationProvider>
       </QueryProvider>
     </SessionProvider>
   );
