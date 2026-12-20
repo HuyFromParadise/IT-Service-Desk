@@ -313,12 +313,12 @@
 
 ## Day 24 — Global tickets (ADM-05) & categories (ADM-06)
 
-- [ ] Admin ticket list with full filter panel, summary cards, monitor-only row actions (view, history, department).
-- [ ] Ticket detail readonly admin view reusing ticket detail with actions disabled + audit note.
-- [ ] Category CRUD: list with ticket counts, create/edit dialog, activate/deactivate (`PATCH /status`).
-- [ ] Deactivation warning when tickets reference the category.
-- [ ] **Test:** filter by SLA status; category form duplicate-name error; deactivate preserves historical tickets.
-- [ ] Verify: admin does not bypass workflow actions.
+- [x] Admin ticket list with full filter panel, summary cards, monitor-only row actions (view, history, department).
+- [x] Ticket detail readonly admin view reusing ticket detail with actions disabled + audit note.
+- [x] Category CRUD: list with ticket counts, create/edit dialog, activate/deactivate (`PATCH /status`).
+- [x] Deactivation warning when tickets reference the category.
+- [x] **Test:** filter by SLA status; category form duplicate-name error; deactivate preserves historical tickets.
+- [x] Verify: admin does not bypass workflow actions.
 
 ## Day 25 — SLA management (ADM-07) & audit logs (ADM-08)
 

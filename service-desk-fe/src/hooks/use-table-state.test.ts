@@ -143,7 +143,7 @@ describe("useTableState", () => {
 
     act(() => result.current.setFilter("priority", "HIGH"));
     expect(mocks.replace).toHaveBeenLastCalledWith(
-      "/manager/tickets?status=OPEN&priority=HIGH",
+      "/manager/tickets?size=50&status=OPEN&priority=HIGH",
       { scroll: false },
     );
   });
@@ -161,6 +161,24 @@ describe("useTableState", () => {
     act(() => result.current.clearFilters());
     expect(mocks.replace).toHaveBeenLastCalledWith(
       "/manager/tickets",
+      { scroll: false },
+    );
+  });
+
+  it("composes rapid consecutive filter changes before the URL updates", () => {
+    const { result } = renderHook(() => useTableState(DEFAULTS));
+
+    act(() => {
+      result.current.setFilter("priority", "HIGH");
+      result.current.setFilter("status", "IN_PROGRESS");
+      result.current.setFilters({
+        createdFrom: "2026-12-01",
+        createdTo: "2026-12-18",
+      });
+    });
+
+    expect(mocks.replace).toHaveBeenLastCalledWith(
+      "/manager/tickets?status=IN_PROGRESS&priority=HIGH&createdFrom=2026-12-01&createdTo=2026-12-18",
       { scroll: false },
     );
   });

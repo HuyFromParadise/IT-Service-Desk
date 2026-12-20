@@ -60,17 +60,39 @@ export function writeDepartmentPreferences(
   preferences: DepartmentPreferences,
 ): boolean {
   if (typeof window === "undefined") return false;
+  const storage = window.localStorage;
+  let previousCodes: string | null = null;
   try {
-    window.localStorage.setItem(
+    previousCodes = storage.getItem(DEPARTMENT_CODES_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  let codesWritten = false;
+  try {
+    storage.setItem(
       DEPARTMENT_CODES_STORAGE_KEY,
       JSON.stringify(preferences.codes),
     );
-    window.localStorage.setItem(
+    codesWritten = true;
+    storage.setItem(
       DEPARTMENT_STATUSES_STORAGE_KEY,
       JSON.stringify(preferences.statuses),
     );
     return true;
   } catch {
+    // Roll back the first key so a failed write never leaves a half-applied
+    // pair of browser-local overrides.
+    if (codesWritten) {
+      try {
+        if (previousCodes === null) {
+          storage.removeItem(DEPARTMENT_CODES_STORAGE_KEY);
+        } else {
+          storage.setItem(DEPARTMENT_CODES_STORAGE_KEY, previousCodes);
+        }
+      } catch {
+        // Storage is still failing; nothing more can be done safely.
+      }
+    }
     return false;
   }
 }

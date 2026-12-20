@@ -80,7 +80,7 @@ function DepartmentFormContent({
   const queryClient = useQueryClient();
   const { preferences, savePreferences } = useDepartmentPreferences();
   const editingId = editing?.id;
-  const managerId = editing?.managers[0]
+  const defaultManagerId = editing?.managers[0]
     ? String(editing.managers[0].id)
     : "";
   const [values, setValues] = React.useState<DepartmentFormValues>(() =>
@@ -89,11 +89,12 @@ function DepartmentFormContent({
           name: editing.name,
           code: editing.code,
           description: editing.description ?? "",
-          managerId,
+          managerId: defaultManagerId,
           status: editing.status,
         }
       : DEFAULT_DEPARTMENT_FORM_VALUES,
   );
+  const [managerTouched, setManagerTouched] = React.useState(false);
   const [codeTouched, setCodeTouched] = React.useState(Boolean(editing));
   const [submitted, setSubmitted] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -182,8 +183,13 @@ function DepartmentFormContent({
     },
   });
 
+  // If the manager directory loads after the form mounted (e.g. retry after an
+  // error), adopt the department's existing manager until the user changes it.
+  const effectiveValues: DepartmentFormValues = managerTouched
+    ? values
+    : { ...values, managerId: defaultManagerId };
   const clientErrors = submitted
-    ? validateDepartmentForm(values, { existing, editingId })
+    ? validateDepartmentForm(effectiveValues, { existing, editingId })
     : {};
   const errors: Partial<Record<DepartmentFormField, string>> = {
     ...clientErrors,
@@ -218,18 +224,19 @@ function DepartmentFormContent({
       return { ...previous, [key]: value };
     });
     if (key === "code") setCodeTouched(true);
+    if (key === "managerId") setManagerTouched(true);
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setServerError(null);
     setSubmitted(true);
-    const nextErrors = validateDepartmentForm(values, {
+    const nextErrors = validateDepartmentForm(effectiveValues, {
       existing,
       editingId,
     });
     if (Object.keys(nextErrors).length > 0) return;
-    mutation.mutate(values);
+    mutation.mutate(effectiveValues);
   };
 
   const pending = mutation.isPending;
@@ -341,7 +348,7 @@ function DepartmentFormContent({
                 <Label htmlFor="department-manager">Department Manager</Label>
                 <select
                   id="department-manager"
-                  value={values.managerId}
+                  value={effectiveValues.managerId}
                   disabled={pending || Boolean(usersError)}
                   aria-invalid={errors.managerId ? "true" : undefined}
                   aria-describedby={

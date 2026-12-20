@@ -110,9 +110,9 @@ export function buildDepartmentRows(
       status: statusOverride ?? "ACTIVE",
       managers,
       managerNames: managers.map((manager) => manager.fullName),
-      // The backend userCount is authoritative when the user snapshot is
-      // partial; the member list itself comes from the same users array.
-      memberCount: Math.max(department.userCount, members.length),
+      // Derive the count from the same user snapshot that feeds the member
+      // table so the stat card and table never disagree.
+      memberCount: members.length,
       agentCount: members.filter((user) =>
         user.roles.includes("ROLE_AGENT"),
       ).length,
@@ -359,15 +359,12 @@ export interface DepartmentServerErrors {
 export function mapDepartmentServerError(
   error: unknown,
 ): DepartmentServerErrors {
-  const rawMessage =
-    error instanceof Error && error.message.trim()
-      ? error.message.trim()
-      : null;
+  const normalized = toApiError(error);
+  const rawMessage = normalized.message.trim();
   if (rawMessage && /already exists/i.test(rawMessage)) {
     return { fieldErrors: { name: rawMessage }, message: rawMessage };
   }
 
-  const normalized = toApiError(error);
   const fieldErrors: Partial<Record<DepartmentFormField, string>> = {};
   for (const [field, message] of Object.entries(normalized.fieldErrors)) {
     if (FORM_FIELDS.has(field) && message.trim()) {

@@ -32,7 +32,9 @@ export function RoleList() {
 
   const rows = buildRoleRows(usersQuery.data ?? []);
   const assignedUsers = new Set(
-    (usersQuery.data ?? []).flatMap((user) => user.email),
+    (usersQuery.data ?? [])
+      .filter((user) => user.roles.length > 0)
+      .map((user) => user.id),
   ).size;
 
   const columns: readonly DataTableColumn<RoleRow>[] = [

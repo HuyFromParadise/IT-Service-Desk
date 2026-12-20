@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/placeholder-page";
+import { AdminTicketsWorkspace } from "@/features/admin-tickets/components/admin-tickets-workspace";
 
 export const metadata: Metadata = { title: "All Tickets" };
 
 export default function AdminTicketsPage() {
-  return (
-    <PlaceholderPage
-      role="ADMIN"
-      path="/admin/tickets"
-      title="All Tickets"
-      description="Monitor every support ticket across the organization."
-    />
-  );
+  return <AdminTicketsWorkspace />;
 }

@@ -163,6 +163,10 @@ describe("DepartmentDetail", () => {
       name: "Department statistics",
     });
     expect(within(statistics).getByText("Total Members")).toBeInTheDocument();
+    expect(
+      within(cardFor("Total Members")).getByText("3"),
+    ).toBeInTheDocument();
+    expect(within(cardFor("Agents")).getByText("1")).toBeInTheDocument();
 
     expect(within(cardFor("Active Tickets")).getByText("1")).toBeInTheDocument();
     expect(

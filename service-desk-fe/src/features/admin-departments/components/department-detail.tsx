@@ -183,6 +183,8 @@ function DepartmentDetailContent({
 
   const recentTickets = tickets.slice(0, 10);
   const managerNames = row.managerNames.join(", ") || "Unassigned";
+  const usersUnavailable = membersLoading || membersError !== null;
+  const ticketsUnavailable = ticketsLoading || ticketsError !== null;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -246,19 +248,27 @@ function DepartmentDetailContent({
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             title="Total Members"
-            value={row.memberCount}
+            value={usersUnavailable ? "—" : row.memberCount}
             icon={Users}
+            loading={membersLoading}
           />
-          <StatCard title="Agents" value={row.agentCount} icon={Building2} />
+          <StatCard
+            title="Agents"
+            value={usersUnavailable ? "—" : row.agentCount}
+            icon={Building2}
+            loading={membersLoading}
+          />
           <StatCard
             title="Active Tickets"
-            value={row.activeTicketCount}
+            value={ticketsUnavailable ? "—" : row.activeTicketCount}
             icon={Ticket}
+            loading={ticketsLoading}
           />
           <StatCard
             title="Resolved Tickets"
-            value={row.resolvedTicketCount}
+            value={ticketsUnavailable ? "—" : row.resolvedTicketCount}
             icon={CircleCheck}
+            loading={ticketsLoading}
           />
         </div>
       </section>

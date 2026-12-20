@@ -54,4 +54,35 @@ describe("department preference storage", () => {
       }),
     ).toBe(false);
   });
+
+  it("rolls back the codes key when the statuses write fails", () => {
+    window.localStorage.setItem(
+      "servicedesk.admin-departments.codes.v1",
+      JSON.stringify({ "1": "ENG" }),
+    );
+    const originalSetItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === "servicedesk.admin-departments.statuses.v1") {
+        throw new Error("quota exceeded");
+      }
+      originalSetItem.call(this, key, value);
+    });
+
+    expect(
+      writeDepartmentPreferences({
+        codes: { "1": "NEW" },
+        statuses: { "1": "INACTIVE" },
+      }),
+    ).toBe(false);
+    expect(
+      window.localStorage.getItem("servicedesk.admin-departments.codes.v1"),
+    ).toBe(JSON.stringify({ "1": "ENG" }));
+    expect(
+      window.localStorage.getItem("servicedesk.admin-departments.statuses.v1"),
+    ).toBeNull();
+  });
 });

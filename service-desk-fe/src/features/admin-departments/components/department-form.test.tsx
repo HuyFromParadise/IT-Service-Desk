@@ -223,6 +223,8 @@ describe("DepartmentForm", () => {
     expect(screen.getByLabelText("Description")).toHaveValue(
       "Builds the product",
     );
+    expect(screen.getByLabelText("Department Manager")).toHaveValue("1");
+    expect(screen.getByLabelText("Status")).toHaveValue("ACTIVE");
 
     await user.clear(name);
     await user.type(name, "Engineering Platform");
@@ -241,9 +243,11 @@ describe("DepartmentForm", () => {
 
   it("maps a backend duplicate-name error inline", async () => {
     const user = userEvent.setup();
-    mocks.createDepartment.mockRejectedValueOnce(
-      new Error("Department already exists: Engineering"),
-    );
+    mocks.createDepartment.mockRejectedValueOnce({
+      status: 400,
+      message: "Department already exists: Engineering",
+      fieldErrors: {},
+    });
     renderForm();
 
     await user.type(
@@ -254,9 +258,31 @@ describe("DepartmentForm", () => {
       screen.getByRole("button", { name: "Create Department" }),
     );
 
-    expect(
-      await screen.findByText("Department already exists: Engineering"),
-    ).toBeInTheDocument();
+    const error = await screen.findByText(
+      "Department already exists: Engineering",
+    );
+    expect(error).toHaveAttribute("id", "department-name-error");
+    expect(screen.getByLabelText("Department Name")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("restores the existing manager after retrying a failed users query", async () => {
+    const user = userEvent.setup();
+    mocks.getAdminUsers
+      .mockRejectedValueOnce(new Error("Users unavailable"))
+      .mockResolvedValue(USERS);
+    renderForm(1);
+
+    expect(
+      await screen.findByText(/Could not load managers/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry managers" }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Department Manager")).toHaveValue("1");
+    });
   });
 });

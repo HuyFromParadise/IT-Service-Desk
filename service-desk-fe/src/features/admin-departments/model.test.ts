@@ -183,9 +183,9 @@ describe("buildDepartmentRows", () => {
     expect(rows.find((row) => row.id === 2)?.status).toBe("ACTIVE");
   });
 
-  it("keeps the backend userCount when a user cannot be resolved", () => {
+  it("counts only members in the user snapshot so count and table agree", () => {
     const rows = buildDepartmentRows(DEPARTMENTS, USERS.slice(0, 1), TICKETS);
-    expect(rows.find((row) => row.id === 2)?.memberCount).toBe(1);
+    expect(rows.find((row) => row.id === 2)?.memberCount).toBe(0);
   });
 });
 
@@ -344,12 +344,15 @@ describe("toDepartmentPayload", () => {
 
 describe("mapDepartmentServerError", () => {
   it("maps duplicate-name server errors onto the name field", () => {
-    const result = mapDepartmentServerError(
-      new Error("Department already exists: Engineering"),
-    );
+    const result = mapDepartmentServerError({
+      status: 400,
+      message: "Department already exists: Engineering",
+      fieldErrors: {},
+    });
     expect(result.fieldErrors.name).toBe(
       "Department already exists: Engineering",
     );
+    expect(result.message).toBe("Department already exists: Engineering");
   });
 
   it("maps normalized validation errors onto known fields", () => {

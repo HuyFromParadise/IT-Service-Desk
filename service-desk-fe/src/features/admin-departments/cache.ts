@@ -11,6 +11,8 @@ const RELATED_DEPARTMENT_QUERIES: ReadonlyArray<readonly string[]> = [
   ["manager", "department-agent-roster"],
   ["tickets", "admin"],
   ["tickets", "manager", "department"],
+  ["categories"],
+  ["ticket-detail"],
   ["audit-logs"],
 ];
 

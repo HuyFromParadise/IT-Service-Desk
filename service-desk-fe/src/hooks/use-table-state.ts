@@ -134,8 +134,16 @@ export function useTableState(defaults: TableDefaults = {}): UseTableStateResult
     [search, defaultPage, defaultSize, defaultSortBy, defaultDirection, filterKeys],
   );
 
+  const stateRef = React.useRef(state);
+  React.useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   const navigate = React.useCallback(
     (next: TableState) => {
+      // Keep the latest state synchronously so rapid consecutive updates
+      // compose instead of overwriting each other with a stale URL snapshot.
+      stateRef.current = next;
       const query = serializeTableState(next, {
         page: defaultPage,
         size: defaultSize,
@@ -150,31 +158,37 @@ export function useTableState(defaults: TableDefaults = {}): UseTableStateResult
   );
 
   const setPage = React.useCallback(
-    (page: number) => navigate({ ...state, page: Math.max(1, Math.floor(page)) }),
-    [navigate, state],
+    (page: number) =>
+      navigate({
+        ...stateRef.current,
+        page: Math.max(1, Math.floor(page)),
+      }),
+    [navigate],
   );
 
   const setSize = React.useCallback(
-    (size: number) => navigate({ ...state, size, page: 1 }),
-    [navigate, state],
+    (size: number) => navigate({ ...stateRef.current, size, page: 1 }),
+    [navigate],
   );
 
   const setSort = React.useCallback(
     (sortBy: string) => {
+      const current = stateRef.current;
       const nextDirection: SortDirection =
-        state.sortBy === sortBy
-          ? state.direction === "ASC"
+        current.sortBy === sortBy
+          ? current.direction === "ASC"
             ? "DESC"
             : "ASC"
           : "ASC";
-      navigate({ ...state, sortBy, direction: nextDirection, page: 1 });
+      navigate({ ...current, sortBy, direction: nextDirection, page: 1 });
     },
-    [navigate, state],
+    [navigate],
   );
 
   const setFilters = React.useCallback(
     (updates: Record<string, string | null | undefined>) => {
-      const filters = { ...state.filters };
+      const current = stateRef.current;
+      const filters = { ...current.filters };
       for (const [key, value] of Object.entries(updates)) {
         if (value === null || value === undefined || value === "") {
           delete filters[key];
@@ -182,9 +196,9 @@ export function useTableState(defaults: TableDefaults = {}): UseTableStateResult
           filters[key] = value;
         }
       }
-      navigate({ ...state, filters, page: 1 });
+      navigate({ ...current, filters, page: 1 });
     },
-    [navigate, state],
+    [navigate],
   );
 
   const setFilter = React.useCallback(
@@ -195,8 +209,8 @@ export function useTableState(defaults: TableDefaults = {}): UseTableStateResult
   );
 
   const clearFilters = React.useCallback(
-    () => navigate({ ...state, filters: {}, page: 1 }),
-    [navigate, state],
+    () => navigate({ ...stateRef.current, filters: {}, page: 1 }),
+    [navigate],
   );
 
   return {
