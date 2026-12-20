@@ -1,3 +1,5 @@
 ALTER TABLE ticket_comments
-    ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE AFTER is_internal,
-    ADD COLUMN deleted_at TIMESTAMP NULL AFTER deleted;
+    ADD COLUMN deleted BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE ticket_comments
+    ADD COLUMN deleted_at TIMESTAMP NULL;
